@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import api from '@/lib/api'
 import type { Product, Business, FormSettings, ProductForm, User } from '@/types'
 import { FORM_SECTIONS, FORM_SECTION_LABELS } from '@/types'
@@ -301,7 +302,15 @@ export default function FormSettingsPage() {
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-medium truncate">{form.name}</span>
+                          {/* The name opens this form's orders; the buttons on
+                              the right still do their own jobs. */}
+                          <Link
+                            to={`/orders?product_form_id=${form.id}`}
+                            className="text-sm font-medium truncate underline-offset-2 hover:underline"
+                            title={`See orders from ${form.name}`}
+                          >
+                            {form.name}
+                          </Link>
                           {!form.is_active && <Badge variant="outline" className="text-[10px] text-muted-foreground">Inactive</Badge>}
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">

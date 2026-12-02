@@ -118,6 +118,13 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true)
   const [viewOrder, setViewOrder] = useState<Order | null>(null)
 
+  // The orders themselves carry the form name, so the heading shows it as soon
+  // as the table loads rather than waiting on the separate /product-forms call,
+  // which lands later.
+  const activeFormName = formFilter
+    ? forms.find((f) => f.id === formFilter)?.name ?? orders[0]?.form_name ?? null
+    : null
+
   const selectForm = (id: string) => {
     setFormFilter(id)
     setPage(1)
@@ -196,9 +203,15 @@ export default function OrdersPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Orders</h2>
-          <p className="text-sm text-muted-foreground mt-0.5">Track and manage customer orders</p>
+        <div className="min-w-0">
+          <h2 className="text-2xl font-bold tracking-tight flex items-baseline gap-2 flex-wrap">
+            Orders
+            {/* Say which form, so a filtered page cannot be mistaken for all orders. */}
+            {activeFormName && <span className="truncate">({activeFormName})</span>}
+          </h2>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            {activeFormName ? `Orders from ${activeFormName}` : 'Track and manage customer orders'}
+          </p>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" className="w-full sm:w-auto h-10" />}>
