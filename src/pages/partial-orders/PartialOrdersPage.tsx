@@ -3,7 +3,6 @@ import api from '@/lib/api'
 import type { PartialOrderData, Business, PaginationMeta } from '@/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
@@ -90,7 +89,6 @@ export default function PartialOrdersPage() {
             <CardContent className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-sm font-medium">{p.phone}</span>
-                <Badge variant="outline" className={`font-normal text-xs ${p.converted ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>{p.converted ? 'Yes' : 'No'}</Badge>
               </div>
               <p className="text-sm">{p.name || '—'}</p>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -111,19 +109,18 @@ export default function PartialOrdersPage() {
             <TableHead className="cursor-pointer select-none" onClick={() => toggleSort('name')}><span className="inline-flex items-center">Name <SortIcon field="name" /></span></TableHead>
             <TableHead>Business</TableHead>
             <TableHead>IP</TableHead>
-            <TableHead>Converted</TableHead>
             <TableHead className="cursor-pointer select-none" onClick={() => toggleSort('created_at')}><span className="inline-flex items-center">Date <SortIcon field="created_at" /></span></TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {loading ? <TableRow><TableCell colSpan={6}><LoadingState text="Loading..." /></TableCell></TableRow>
-            : partials.length === 0 ? <TableRow><TableCell colSpan={6}><EmptyState icon={PhoneMissed} title="No partial orders" description="Partial data is captured when visitors start filling the order form" /></TableCell></TableRow>
+            {loading ? <TableRow><TableCell colSpan={5}><LoadingState text="Loading..." /></TableCell></TableRow>
+            : partials.length === 0 ? <TableRow><TableCell colSpan={5}><EmptyState icon={PhoneMissed} title="No partial orders" description="Partial data is captured when visitors start filling the order form" /></TableCell></TableRow>
             : partials.map((p) => (
               <TableRow key={p.id}>
                 <TableCell className="font-mono">{p.phone}</TableCell>
                 <TableCell>{p.name || '—'}</TableCell>
                 <TableCell className="text-muted-foreground">{p.business_name}</TableCell>
                 <TableCell className="font-mono text-xs text-muted-foreground">{p.ip_address || '—'}</TableCell>
-                <TableCell><Badge variant="outline" className={`font-normal ${p.converted ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}`}>{p.converted ? 'Yes' : 'No'}</Badge></TableCell>
+                
                 <TableCell className="text-muted-foreground text-sm">{new Date(p.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</TableCell>
               </TableRow>
             ))}
