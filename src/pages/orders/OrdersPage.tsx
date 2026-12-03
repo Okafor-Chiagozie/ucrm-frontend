@@ -24,9 +24,15 @@ import Pagination from '@/components/Pagination'
 import LoadingState from '@/components/LoadingState'
 import EmptyState from '@/components/EmptyState'
 import { toast } from 'sonner'
-import { Search, ArrowUpDown, ArrowUp, ArrowDown, ShoppingCart, Download, FileText, RotateCcw, Trash2, Undo2 } from 'lucide-react'
+import { Search, ArrowUpDown, ArrowUp, ArrowDown, ShoppingCart, Download, FileText, RotateCcw, Trash2, Undo2, Plus } from 'lucide-react'
+import AddOrderDialog from '@/components/AddOrderDialog'
 
-const ORDER_STATUSES = ['pending', 'scheduled', 'delivered', 'not_picking', 'cancelled']
+// The tabs. Posted sits among them but is a view over scheduled orders whose
+// date has arrived, not a status anything can be set to, so it is listed here
+// and nowhere that writes a status.
+const POSTED = 'posted'
+const STATUS_TABS = ['pending', 'scheduled', POSTED, 'delivered', 'not_picking', 'cancelled', 'duplicate', 'invalid']
+
 // Deleted is a status, not a row that leaves the table. It is kept out of the
 // tab list above so it never shows for people who cannot delete.
 const DELETED = 'deleted'
@@ -34,28 +40,47 @@ const DELETED = 'deleted'
 const STATUS_LABELS: Record<string, string> = {
   pending: 'Pending',
   scheduled: 'Scheduled',
+  posted: 'Posted',
   delivered: 'Delivered',
   not_picking: 'Not Picking',
   cancelled: 'Cancelled',
+  duplicate: 'Duplicate',
+  invalid: 'Invalid',
   deleted: 'Deleted',
 }
 
 const statusColors: Record<string, string> = {
   pending: 'border-amber-200 bg-amber-50 text-amber-700',
   scheduled: 'border-blue-200 bg-blue-50 text-blue-700',
+  posted: 'border-indigo-200 bg-indigo-50 text-indigo-700',
   delivered: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   not_picking: 'border-orange-200 bg-orange-50 text-orange-700',
   cancelled: 'border-red-200 bg-red-50 text-red-700',
+  duplicate: 'border-purple-200 bg-purple-50 text-purple-700',
+  invalid: 'border-rose-200 bg-rose-50 text-rose-700',
   deleted: 'border-slate-300 bg-slate-100 text-slate-600',
 }
 
 const statusTabColors: Record<string, string> = {
   pending: 'bg-amber-500',
   scheduled: 'bg-blue-500',
+  posted: 'bg-indigo-500',
   delivered: 'bg-emerald-500',
   not_picking: 'bg-orange-500',
   deleted: 'bg-slate-400',
   cancelled: 'bg-red-500',
+  duplicate: 'bg-purple-500',
+  invalid: 'bg-rose-500',
+}
+
+// Only set on orders keyed in by hand; see AddOrderDialog.
+const SOURCE_LABELS: Record<string, string> = {
+  whatsapp: 'WhatsApp',
+  tiktok: 'TikTok',
+  instagram: 'Instagram',
+  facebook: 'Facebook',
+  phone: 'Phone call',
+  other: 'Other',
 }
 
 const NIGERIAN_STATES = [
@@ -67,6 +92,31 @@ const NIGERIAN_STATES = [
 
 type SortField = 'order_number' | 'customer_name' | 'total' | 'created_at'
 type SortDir = 'asc' | 'desc'
+
+// Orders arrive at all hours, and the clock time is what tells you who was on
+// shift and how long one sat before anybody rang it. Everywhere a date was
+// shown now carries the time as well.
+const formatArrival = (iso: string, long = false) =>
+  new Date(iso).toLocaleString('en-NG', {
+    day: 'numeric',
+    month: long ? 'long' : 'short',
+    ...(long ? { year: 'numeric' as const } : {}),
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  })
+
+const formatClock = (iso: string) =>
+  new Date(iso).toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit', hour12: true })
+
+// Local calendar parts, not toISOString(): Nigeria runs an hour ahead of UTC,
+// so an order scheduled late in the evening would otherwise show, and save, as
+// the previous day.
+const toDateInput = (value: string | Date) => {
+  const d = value instanceof Date ? value : new Date(value)
+
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 const today = () => new Date().toISOString().slice(0, 10)
 const DATE_PRESETS = [
@@ -117,6 +167,7 @@ export default function OrdersPage() {
   const [sortDir, setSortDir] = useState<SortDir>('desc')
   const [loading, setLoading] = useState(true)
   const [viewOrder, setViewOrder] = useState<Order | null>(null)
+  const [addOpen, setAddOpen] = useState(false)
 
   // The orders themselves carry the form name, so the heading shows it as soon
   // as the table loads rather than waiting on the separate /product-forms call,
@@ -124,6 +175,23 @@ export default function OrdersPage() {
   const activeFormName = formFilter
     ? forms.find((f) => f.id === formFilter)?.name ?? orders[0]?.form_name ?? null
     : null
+
+  // Only offer the statuses every selected order can actually move to.
+  // Advertising the whole list is what made Not Picking look available on a
+  // pending order and then fail with a 422 when Apply was pressed.
+  const bulkOptions = (() => {
+    const picked = orders.filter((o) => selectedIds.has(o.id))
+    if (picked.length === 0) return []
+
+    const common = picked
+      .slice(1)
+      .reduce(
+        (acc, o) => acc.filter((s) => (o.allowed_statuses ?? []).includes(s)),
+        [...(picked[0].allowed_statuses ?? [])],
+      )
+
+    return canDelete ? common : common.filter((s) => s !== DELETED)
+  })()
 
   const selectForm = (id: string) => {
     setFormFilter(id)
@@ -198,7 +266,11 @@ export default function OrdersPage() {
   const formatPrice = (price: string | number) =>
     new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0 }).format(Number(price))
 
-  const totalAll = Object.values(statusCounts).reduce((a, b) => a + b, 0)
+  // Posted is a view over scheduled orders rather than a status of its own, so
+  // adding it here would count those orders twice in the All tab.
+  const totalAll = Object.entries(statusCounts)
+    .filter(([status]) => status !== POSTED)
+    .reduce((sum, [, count]) => sum + count, 0)
 
   return (
     <div className="space-y-5">
@@ -213,6 +285,18 @@ export default function OrdersPage() {
             {activeFormName ? `Orders from ${activeFormName}` : 'Track and manage customer orders'}
           </p>
         </div>
+        {/* One group, so the heading sits at one end and every action at the
+            other. Loose siblings under justify-between spread themselves
+            across the whole width. */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:shrink-0">
+        {hasPermission('orders.create') && (
+          <Button className="w-full sm:w-auto h-10" onClick={() => setAddOpen(true)}>
+            <Plus className="mr-1.5 h-4 w-4" /> Add Order
+          </Button>
+        )}
+        {/* No "assign now" button: assignment is the scheduled sweep's job
+            alone (orders:assign-unassigned, every five minutes), so there is
+            one origin for every assignment. */}
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" className="w-full sm:w-auto h-10" />}>
             <Download className="mr-1.5 h-4 w-4" /> Export
@@ -260,6 +344,7 @@ export default function OrdersPage() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
       </div>
 
       {/* Status tabs */}
@@ -270,7 +355,7 @@ export default function OrdersPage() {
         >
           All ({totalAll})
         </button>
-        {ORDER_STATUSES.map((s) => (
+        {STATUS_TABS.map((s) => (
           <button
             key={s}
             className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1 sm:gap-1.5 ${statusFilter === s ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
@@ -399,14 +484,19 @@ export default function OrdersPage() {
       {selectedIds.size > 0 && hasPermission('orders.update_status') && (
         <div className="flex items-center gap-3 rounded-md border bg-primary/5 border-primary/20 p-3">
           <span className="text-sm font-medium">{selectedIds.size} selected</span>
-          <Select value={bulkStatus} onValueChange={(v) => setBulkStatus(v ?? '')}>
+          <Select value={bulkStatus} onValueChange={(v) => setBulkStatus(v ?? '')} disabled={bulkOptions.length === 0}>
             <SelectTrigger className="w-44 h-9">
               <SelectValue>{bulkStatus ? STATUS_LABELS[bulkStatus] : 'Change status to...'}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {(canDelete ? [...ORDER_STATUSES, DELETED] : ORDER_STATUSES).map((s) => <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>)}
+              {bulkOptions.map((s) => <SelectItem key={s} value={s}>{STATUS_LABELS[s] ?? s}</SelectItem>)}
             </SelectContent>
           </Select>
+          {bulkOptions.length === 0 && (
+            <span className="text-xs text-muted-foreground">
+              These orders have no status in common to move to.
+            </span>
+          )}
           <Button size="sm" disabled={!bulkStatus} onClick={async () => {
             try {
               const { data } = await api.put('/orders-bulk-status', { order_ids: Array.from(selectedIds), status: bulkStatus })
@@ -442,8 +532,20 @@ export default function OrdersPage() {
             </div>
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Agent: <span className="text-foreground">{o.assigned_agent?.name ?? <span className="text-orange-500">Unassigned</span>}</span></span>
-              <span>{new Date(o.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}</span>
+              <span>{formatArrival(o.created_at)}</span>
             </div>
+            {/* The whole card already opens the order, but nothing said so on a
+                phone, which is why status updates were reported as impossible
+                there. This spells it out. */}
+            {hasPermission('orders.update_status') && o.status !== DELETED && (
+              <button
+                type="button"
+                className="text-xs font-medium text-blue-600 underline underline-offset-2"
+                onClick={(e) => { e.stopPropagation(); setViewOrder(o) }}
+              >
+                Update status
+              </button>
+            )}
           </div>
         ))}
       </div>
@@ -507,7 +609,10 @@ export default function OrdersPage() {
                 <TableCell className="font-medium">{formatPrice(o.total)}</TableCell>
                 <TableCell><Badge variant="outline" className={`font-normal ${statusColors[o.status] ?? ''}`}>{STATUS_LABELS[o.status] ?? o.status}</Badge></TableCell>
                 <TableCell className="text-sm text-muted-foreground">{o.assigned_agent?.name ?? <span className="text-orange-500 text-xs">Unassigned</span>}</TableCell>
-                <TableCell className="text-muted-foreground text-sm">{new Date(o.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}</TableCell>
+                <TableCell className="text-muted-foreground text-sm whitespace-nowrap">
+                  {new Date(o.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
+                  <span className="block text-xs">{formatClock(o.created_at)}</span>
+                </TableCell>
                 <TableCell className="text-right">
                   <button
                     type="button"
@@ -535,6 +640,14 @@ export default function OrdersPage() {
           onUpdated={fetchOrders}
         />
       )}
+
+      {addOpen && (
+        <AddOrderDialog
+          products={products}
+          onClose={() => setAddOpen(false)}
+          onCreated={fetchOrders}
+        />
+      )}
     </div>
   )
 }
@@ -547,6 +660,12 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
   const [agentId, setAgentId] = useState(order.assigned_agent?.id ?? '')
   const [agents, setAgents] = useState<{ id: string; name: string }[]>([])
   const [saving, setSaving] = useState(false)
+
+  // A scheduled order needs the day the customer actually agreed to, so
+  // reminders and follow-ups have something real to fire on.
+  const [scheduledAt, setScheduledAt] = useState(
+    order.scheduled_at ? toDateInput(order.scheduled_at) : '',
+  )
 
   useEffect(() => {
     if (order.business_id) {
@@ -561,7 +680,15 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
 
   const statusChanged = status !== order.status
   const agentChanged = agentId !== (order.assigned_agent?.id ?? '')
-  const hasChanges = statusChanged || agentChanged
+
+  // Scheduling asks for a date, and moving an existing one is a change in its
+  // own right even when the status itself stays put.
+  const scheduling = status === 'scheduled'
+  const originalScheduledAt = order.scheduled_at ? toDateInput(order.scheduled_at) : ''
+  const dateChanged = scheduling && scheduledAt !== originalScheduledAt
+  const needsDate = scheduling && !scheduledAt
+
+  const hasChanges = statusChanged || agentChanged || dateChanged
 
   const handleRestore = async () => {
     setSaving(true)
@@ -580,11 +707,20 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
   const handleSave = async () => {
     setSaving(true)
     try {
-      if (agentChanged && agentId) {
-        await api.put(`/orders/${order.id}/assign`, { agent_id: agentId })
+      // Sent whenever the agent changed, including when it was cleared.
+      // Guarding on a non-empty agentId meant choosing Unassigned silently
+      // did nothing at all.
+      if (agentChanged) {
+        await api.put(`/orders/${order.id}/assign`, { agent_id: agentId || null })
       }
-      if (statusChanged) {
-        await api.put(`/orders/${order.id}/status`, { status })
+      // Moving the date alone still goes through here: the status is re-sent
+      // unchanged, which the API treats as a reschedule rather than a
+      // transition.
+      if (statusChanged || dateChanged) {
+        await api.put(`/orders/${order.id}/status`, {
+          status,
+          ...(scheduling && scheduledAt ? { scheduled_at: scheduledAt } : {}),
+        })
       }
       toast.success('Order updated')
       onUpdated()
@@ -601,7 +737,7 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
       <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Order {order.order_number}</DialogTitle>
-          <DialogDescription>{order.business_name} &middot; {new Date(order.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })}</DialogDescription>
+          <DialogDescription>{order.business_name} &middot; {formatArrival(order.created_at, true)}</DialogDescription>
         </DialogHeader>
         <Separator />
         <div className="flex-1 overflow-y-auto space-y-5 py-2 custom-scrollbar">
@@ -617,6 +753,14 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
               <div><span className="text-muted-foreground">State:</span> {order.customer_state}</div>
               {order.ip_address && <div><span className="text-muted-foreground">IP:</span> <span className="font-mono text-xs">{order.ip_address}</span></div>}
               {order.form_name && <div><span className="text-muted-foreground">Ordered via:</span> {order.form_name}</div>}
+              {/* Only hand-keyed orders carry a source, so this doubles as the
+                  sign that somebody typed this one in. */}
+              {order.source && (
+                <div>
+                  <span className="text-muted-foreground">Came in via:</span>{' '}
+                  {SOURCE_LABELS[order.source] ?? order.source}
+                </div>
+              )}
               {(order.custom_fields ?? []).map((field, i) => (
                 <div key={i}><span className="text-muted-foreground">{field.label}:</span> {field.value}</div>
               ))}
@@ -656,7 +800,19 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label>Status</Label>
-              <Select value={status} onValueChange={(v) => setStatus(v ?? status)} disabled={!canUpdateStatus || order.allowed_statuses.length === 0}>
+              <Select
+                value={status}
+                onValueChange={(v) => {
+                  const next = v ?? status
+                  setStatus(next)
+                  // Offer today rather than an empty box: it is what is meant
+                  // most of the time, and it keeps Save one click away.
+                  if (next === 'scheduled' && !scheduledAt) {
+                    setScheduledAt(toDateInput(new Date()))
+                  }
+                }}
+                disabled={!canUpdateStatus || order.allowed_statuses.length === 0}
+              >
                 <SelectTrigger className="h-10 w-full">
                   <SelectValue>{STATUS_LABELS[status] ?? status}</SelectValue>
                 </SelectTrigger>
@@ -679,6 +835,24 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
               </Select>
             </div>
           </div>
+
+          {/* Asked for only when it is relevant, so the dialog stays short for
+              every other status. */}
+          {scheduling && canUpdateStatus && (
+            <div className="space-y-1.5">
+              <Label htmlFor="scheduled-at">Delivery Date</Label>
+              <Input
+                id="scheduled-at"
+                type="date"
+                className="h-10 w-full sm:w-56"
+                value={scheduledAt}
+                onChange={(e) => setScheduledAt(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                The day this order is due out. Reminders and follow-ups work from it.
+              </p>
+            </div>
+          )}
 
           {order.requires_agent && order.allowed_statuses.length > 0 && (
             <p className="text-xs text-amber-600">Assign a staff member before moving to scheduled, delivered, or not picking.</p>
@@ -725,7 +899,9 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
             <Separator />
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={onClose}>Close</Button>
-              <Button onClick={handleSave} disabled={saving || !hasChanges}>{saving ? 'Saving...' : 'Save Changes'}</Button>
+              <Button onClick={handleSave} disabled={saving || !hasChanges || needsDate}>
+                {saving ? 'Saving...' : needsDate ? 'Pick a delivery date' : 'Save Changes'}
+              </Button>
             </div>
           </>
         )}

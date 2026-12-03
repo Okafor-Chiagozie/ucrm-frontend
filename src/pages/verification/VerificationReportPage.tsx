@@ -268,7 +268,11 @@ export default function VerificationReportPage() {
               <TableRow key={o.id} className={o.has_mismatch ? 'bg-red-50/50' : ''}>
                 <TableCell>
                   <span className="font-mono text-sm">{o.order_number}</span>
-                  <p className="text-xs text-muted-foreground">{new Date(o.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}</p>
+                  {/* The time matters here too: it says which shift an order
+                      landed on, not just which day. */}
+                  <p className="text-xs text-muted-foreground">
+                    {new Date(o.created_at).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}
+                  </p>
                 </TableCell>
                 <TableCell>
                   <p className="font-medium text-sm">{o.customer_name}</p>

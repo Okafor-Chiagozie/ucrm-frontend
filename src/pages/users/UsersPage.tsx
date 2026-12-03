@@ -303,7 +303,7 @@ export default function UsersPage() {
                 </div>
                 <div className="flex items-center gap-1">
                   {hasPermission('users.edit') && canManage(u) && (
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditUser(u); setShowEdit(true) }}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Edit ${u.name}`} onClick={() => { setEditUser(u); setShowEdit(true) }}>
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
                   )}
@@ -379,7 +379,7 @@ export default function UsersPage() {
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       {hasPermission('users.edit') && canManage(u) && (
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditUser(u); setShowEdit(true) }}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Edit ${u.name}`} onClick={() => { setEditUser(u); setShowEdit(true) }}>
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
                       )}
@@ -425,13 +425,13 @@ export default function UsersPage() {
 /* ─── Create User Dialog ─── */
 
 function CreateUserDialog({ open, onClose, roles, businesses, lockedRole, onSuccess }: { open: boolean; onClose: () => void; roles: Role[]; businesses: BusinessOption[]; lockedRole: string | null; onSuccess: () => void }) {
-  const [form, setForm] = useState({ name: '', username: '', email: '', whatsapp_code: '+234', whatsapp: '', password: '', role: lockedRole ?? '', daily_order_limit: '' })
+  const [form, setForm] = useState({ name: '', username: '', email: '', whatsapp_code: '+234', whatsapp: '', password: '', role: lockedRole ?? '', daily_order_limit: '', auto_assign_enabled: true })
   const [businessIds, setBusinessIds] = useState<string[]>([])
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
-  const reset = () => { setForm({ name: '', username: '', email: '', whatsapp_code: '+234', whatsapp: '', password: '', role: lockedRole ?? '', daily_order_limit: '' }); setBusinessIds([]); setError(''); setShowPassword(false) }
+  const reset = () => { setForm({ name: '', username: '', email: '', whatsapp_code: '+234', whatsapp: '', password: '', role: lockedRole ?? '', daily_order_limit: '', auto_assign_enabled: true }); setBusinessIds([]); setError(''); setShowPassword(false) }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -439,7 +439,7 @@ function CreateUserDialog({ open, onClose, roles, businesses, lockedRole, onSucc
     setError('')
     try {
       // lockedRole wins, in case auth resolved after this dialog mounted.
-      await api.post('/users', { ...form, role: lockedRole ?? form.role, email: form.email || null, whatsapp: form.whatsapp || null, business_ids: businessIds, daily_order_limit: form.daily_order_limit === '' ? null : Number(form.daily_order_limit) })
+      await api.post('/users', { ...form, role: lockedRole ?? form.role, email: form.email || null, whatsapp: form.whatsapp || null, business_ids: businessIds, daily_order_limit: form.daily_order_limit === '' ? null : Number(form.daily_order_limit), auto_assign_enabled: form.auto_assign_enabled })
       toast.success('User created successfully')
       reset()
       onClose()
@@ -529,6 +529,22 @@ function CreateUserDialog({ open, onClose, roles, businesses, lockedRole, onSucc
               </p>
             </div>
           )}
+          {form.role === SALES_CLOSER && (
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.auto_assign_enabled}
+                onChange={(e) => setForm({ ...form, auto_assign_enabled: e.target.checked })}
+                className="mt-0.5 rounded"
+              />
+              <span className="space-y-0.5">
+                <span className="block text-sm font-medium">Include in auto-assignment</span>
+                <span className="block text-xs text-muted-foreground">
+                  Off takes them out of the rota without affecting anyone else. Orders can still be handed to them by hand.
+                </span>
+              </span>
+            </label>
+          )}
           <div className="space-y-1.5">
             <Label className="text-sm">Password</Label>
             <div className="relative">
@@ -568,7 +584,7 @@ function EditUserDialog({ open, onClose, user, roles, businesses, lockedRole, on
   const canResetPassword = currentUser?.role === 'Super Admin'
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [form, setForm] = useState({ name: user.name, username: user.username, email: user.email || '', whatsapp_code: user.whatsapp_code || '+234', whatsapp: user.whatsapp || '', role: user.role || '', is_active: user.is_active, daily_order_limit: user.daily_order_limit?.toString() ?? '' })
+  const [form, setForm] = useState({ name: user.name, username: user.username, email: user.email || '', whatsapp_code: user.whatsapp_code || '+234', whatsapp: user.whatsapp || '', role: user.role || '', is_active: user.is_active, daily_order_limit: user.daily_order_limit?.toString() ?? '', auto_assign_enabled: user.auto_assign_enabled ?? true })
   const [businessIds, setBusinessIds] = useState<string[]>(user.business_ids ?? [])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -585,6 +601,7 @@ function EditUserDialog({ open, onClose, user, roles, businesses, lockedRole, on
         whatsapp: form.whatsapp || null,
         business_ids: businessIds,
         daily_order_limit: form.daily_order_limit === '' ? null : Number(form.daily_order_limit),
+        auto_assign_enabled: form.auto_assign_enabled,
         ...(password ? { password } : {}),
       })
       toast.success('User updated successfully')
@@ -697,6 +714,24 @@ function EditUserDialog({ open, onClose, user, roles, businesses, lockedRole, on
               <p className="text-xs text-muted-foreground">
                 Auto-assignment stops giving them orders once they hit this in a day. A manager can still assign by hand.
               </p>
+            </div>
+          )}
+          {form.role === SALES_CLOSER && (
+            <div className="flex items-center justify-between rounded-md border p-3">
+              <div className="pr-3">
+                <p className="text-sm font-medium">Auto-Assignment</p>
+                <p className="text-xs text-muted-foreground">
+                  Off takes them out of the rota without affecting anyone else. Orders can still be assigned by hand.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Toggle auto-assignment for this closer"
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${form.auto_assign_enabled ? 'bg-primary' : 'bg-muted'}`}
+                onClick={() => setForm({ ...form, auto_assign_enabled: !form.auto_assign_enabled })}
+              >
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm ${form.auto_assign_enabled ? 'translate-x-6' : 'translate-x-1'}`} />
+              </button>
             </div>
           )}
           <div className="flex items-center justify-between rounded-md border p-3">

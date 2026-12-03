@@ -12,6 +12,12 @@ export interface User {
   available_to: string | null
   /** Auto-assignment cap per day. Null means no cap. */
   daily_order_limit?: number | null
+  /**
+   * Per-closer auto-assignment switch, sitting under the single global one.
+   * Off takes this person out of the rota without stopping it for anyone else;
+   * they can still be handed orders by hand.
+   */
+  auto_assign_enabled?: boolean
   role: string | null
   /** Businesses this user is staff on. Drives order auto-assignment. */
   business_ids?: string[]
@@ -232,6 +238,8 @@ export interface Order {
   business_id: string
   business_name: string | null
   form_name: string | null
+  /** Where a hand-keyed order came from. Null means the public order form. */
+  source?: string | null
   customer_name: string
   customer_phone: string
   customer_whatsapp: string | null
