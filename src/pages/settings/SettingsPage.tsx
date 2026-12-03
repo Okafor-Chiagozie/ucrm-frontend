@@ -50,7 +50,7 @@ const GROUP_ORDER = ['General', 'Email Notifications', 'WhatsApp Notifications',
 /** Settings that change the user payload, so the UI must re-read it. */
 const FEATURE_SETTINGS = ['coupons_enabled', 'delivery_fees_enabled']
 
-const settingsMeta: Record<string, { label: string; description: string; type: 'toggle' | 'text' | 'textarea'; group?: string }> = {
+const settingsMeta: Record<string, { label: string; description: string; type: 'toggle' | 'text' | 'textarea' | 'time'; group?: string }> = {
   super_admin_registration_enabled: {
     label: 'Super Admin Registration',
     description: 'Allow new Super Admin accounts to be created via the registration endpoint',
@@ -73,6 +73,12 @@ const settingsMeta: Record<string, { label: string; description: string; type: '
     label: 'Auto-Assign Orders',
     description: 'Give each new order to the staff member with the fewest open orders, preferring whoever is on shift. When off, orders arrive unassigned for someone to hand out.',
     type: 'toggle',
+    group: 'General',
+  },
+  auto_assign_stop_time: {
+    label: 'Stop Auto-Assigning At',
+    description: 'Orders arriving after this time are left unassigned until the next day, so nothing lands on someone who has gone home. They are picked up automatically the following morning.',
+    type: 'time',
     group: 'General',
   },
   delivery_fees_enabled: {
@@ -217,7 +223,7 @@ export default function SettingsPage() {
   const canEdit = hasPermission('settings.edit')
   // A Supervisor holds settings.auto_assign only: the one toggle, not the
   // credentials on the rest of this page. The API enforces the same list.
-  const AUTO_ASSIGN_KEYS = ['auto_assign_orders_enabled']
+  const AUTO_ASSIGN_KEYS = ['auto_assign_orders_enabled', 'auto_assign_stop_time']
   const canEditKey = (key: string) =>
     canEdit || (AUTO_ASSIGN_KEYS.includes(key) && hasPermission('settings.auto_assign'))
 
@@ -389,6 +395,7 @@ export default function SettingsPage() {
                         ) : (
                           <div className="flex items-center gap-2">
                             <Input
+                              type={meta.type === 'time' ? 'time' : 'text'}
                               value={value}
                               onChange={(e) => setSettings((prev) => ({ ...prev, [key]: e.target.value }))}
                               disabled={!canEditKey(key)}

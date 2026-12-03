@@ -31,7 +31,8 @@ import AddOrderDialog from '@/components/AddOrderDialog'
 // date has arrived, not a status anything can be set to, so it is listed here
 // and nowhere that writes a status.
 const POSTED = 'posted'
-const STATUS_TABS = ['pending', 'scheduled', POSTED, 'delivered', 'not_picking', 'cancelled', 'duplicate', 'invalid']
+const STATUS_TABS = ['pending', 'scheduled', POSTED, 'delivered', 'not_picking',
+  'stalled', 'overdue', 'cancelled', 'duplicate', 'invalid']
 
 // Deleted is a status, not a row that leaves the table. It is kept out of the
 // tab list above so it never shows for people who cannot delete.
@@ -43,6 +44,8 @@ const STATUS_LABELS: Record<string, string> = {
   posted: 'Posted',
   delivered: 'Delivered',
   not_picking: 'Not Picking',
+  stalled: 'Stalled',
+  overdue: 'Overdue',
   cancelled: 'Cancelled',
   duplicate: 'Duplicate',
   invalid: 'Invalid',
@@ -55,6 +58,8 @@ const statusColors: Record<string, string> = {
   posted: 'border-indigo-200 bg-indigo-50 text-indigo-700',
   delivered: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   not_picking: 'border-orange-200 bg-orange-50 text-orange-700',
+  stalled: 'border-yellow-300 bg-yellow-50 text-yellow-800',
+  overdue: 'border-pink-200 bg-pink-50 text-pink-700',
   cancelled: 'border-red-200 bg-red-50 text-red-700',
   duplicate: 'border-purple-200 bg-purple-50 text-purple-700',
   invalid: 'border-rose-200 bg-rose-50 text-rose-700',
@@ -67,6 +72,8 @@ const statusTabColors: Record<string, string> = {
   posted: 'bg-indigo-500',
   delivered: 'bg-emerald-500',
   not_picking: 'bg-orange-500',
+  stalled: 'bg-yellow-500',
+  overdue: 'bg-pink-500',
   deleted: 'bg-slate-400',
   cancelled: 'bg-red-500',
   duplicate: 'bg-purple-500',
@@ -759,6 +766,11 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
               <div><span className="text-muted-foreground">State:</span> {order.customer_state}</div>
               {order.ip_address && <div><span className="text-muted-foreground">IP:</span> <span className="font-mono text-xs">{order.ip_address}</span></div>}
               {order.form_name && <div><span className="text-muted-foreground">Ordered via:</span> {order.form_name}</div>}
+              {/* Two people on one order once it is forwarded, so both are
+                  named rather than one quietly replacing the other. */}
+              {order.followup_agent && (
+                <div><span className="text-muted-foreground">Follow-up:</span> {order.followup_agent.name}</div>
+              )}
               {/* Only hand-keyed orders carry a source, so this doubles as the
                   sign that somebody typed this one in. */}
               {order.source && (
@@ -879,7 +891,23 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
             <p className="text-xs text-amber-600">Assign a staff member before moving to scheduled, delivered, or not picking.</p>
           )}
 
-          {order.allowed_statuses.length === 0 && order.status !== DELETED && (
+          {/* A forwarded order is locked for a different reason than a finished
+              one, and saying "terminal status" to a closer whose order was
+              taken off them explains nothing. */}
+          {order.is_forwarded && order.allowed_statuses.length === 0 && (
+            <div className="rounded-md border border-yellow-200 bg-yellow-50 p-3">
+              <p className="text-sm font-medium text-yellow-800">
+                Forwarded to follow-up
+              </p>
+              <p className="text-xs text-yellow-700 mt-0.5">
+                No progress was recorded, so this went to the follow-up team
+                {order.followup_agent ? ` and is now with ${order.followup_agent.name}` : ''}.
+                It is still your order — only they can change its status now.
+              </p>
+            </div>
+          )}
+
+          {order.allowed_statuses.length === 0 && !order.is_forwarded && order.status !== DELETED && (
             <p className="text-xs text-muted-foreground">This order is in a terminal status and cannot be changed.</p>
           )}
 

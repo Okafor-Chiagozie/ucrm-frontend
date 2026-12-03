@@ -240,6 +240,10 @@ export interface Order {
   form_name: string | null
   /** Where a hand-keyed order came from. Null means the public order form. */
   source?: string | null
+  /** Who in Sales Follow Up picked it up after it was forwarded. */
+  followup_agent?: { id: string; name: string } | null
+  /** True once the order has been forwarded to the follow-up team. */
+  is_forwarded?: boolean
   customer_name: string
   customer_phone: string
   customer_whatsapp: string | null
