@@ -667,6 +667,10 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
     order.scheduled_at ? toDateInput(order.scheduled_at) : '',
   )
 
+  // What the closer learned on the call. Sits above the status so it is
+  // written while it is fresh, rather than after the decision is made.
+  const [notes, setNotes] = useState(order.notes ?? '')
+
   useEffect(() => {
     if (order.business_id) {
       api.get(`/businesses/${order.business_id}/staff`).then(({ data }) => {
@@ -687,8 +691,9 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
   const originalScheduledAt = order.scheduled_at ? toDateInput(order.scheduled_at) : ''
   const dateChanged = scheduling && scheduledAt !== originalScheduledAt
   const needsDate = scheduling && !scheduledAt
+  const notesChanged = notes !== (order.notes ?? '')
 
-  const hasChanges = statusChanged || agentChanged || dateChanged
+  const hasChanges = statusChanged || agentChanged || dateChanged || notesChanged
 
   const handleRestore = async () => {
     setSaving(true)
@@ -713,12 +718,13 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
       if (agentChanged) {
         await api.put(`/orders/${order.id}/assign`, { agent_id: agentId || null })
       }
-      // Moving the date alone still goes through here: the status is re-sent
-      // unchanged, which the API treats as a reschedule rather than a
-      // transition.
-      if (statusChanged || dateChanged) {
+      // Changing only the date or only the comment still goes through here:
+      // the status is re-sent unchanged, which the API treats as an edit
+      // rather than a transition.
+      if (statusChanged || dateChanged || notesChanged) {
         await api.put(`/orders/${order.id}/status`, {
           status,
+          notes,
           ...(scheduling && scheduledAt ? { scheduled_at: scheduledAt } : {}),
         })
       }
@@ -795,6 +801,21 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
           </div>
 
           <Separator />
+
+          {/* Comment first: whoever rang the customer writes down what was
+              said before choosing what the order becomes. */}
+          <div className="space-y-1.5">
+            <Label htmlFor="order-comment">Comment</Label>
+            <textarea
+              id="order-comment"
+              rows={3}
+              className="w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-base md:text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 resize-y"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              disabled={!canUpdateStatus}
+              placeholder="What the customer said, or anything the next person should know"
+            />
+          </div>
 
           {/* Status + Agent */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -887,12 +908,6 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
             </div>
           )}
 
-          {order.notes && (
-            <div>
-              <Label>Notes</Label>
-              <p className="text-sm text-muted-foreground mt-1">{order.notes}</p>
-            </div>
-          )}
         </div>
         {(canUpdateStatus || canAssignAgent) && (
           <>
