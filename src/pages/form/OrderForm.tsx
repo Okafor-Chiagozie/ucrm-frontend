@@ -174,6 +174,16 @@ export default function OrderForm() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setSubmitError('')
+
+    // The package radios carry `required`, so the browser normally catches this
+    // and points at them. A form configured with no variations at all has no
+    // radio to enforce, so guard here rather than posting an order the API can
+    // only answer with a validation error.
+    if (!selectedVariation) {
+      setSubmitError('Please select a package before placing your order.')
+      return
+    }
+
     setSubmitting(true)
     try {
       const { data } = await axios.post(`${API}/form/${formKey}/submit`, {
@@ -384,7 +394,7 @@ export default function OrderForm() {
                   cursor: 'pointer',
                 }}>
                   {/* Visible, so it reads as a choice rather than a static price card. */}
-                  <input type="radio" name="variation" value={v.id} checked={selectedVariation === v.id} onChange={() => setSelectedVariation(v.id)} style={{ width: 20, height: 20, flex: 'none', margin: 0, accentColor: '#2563eb', cursor: 'pointer' }} />
+                  <input type="radio" name="variation" value={v.id} checked={selectedVariation === v.id} onChange={() => setSelectedVariation(v.id)} required style={{ width: 20, height: 20, flex: 'none', margin: 0, accentColor: '#2563eb', cursor: 'pointer' }} />
                   <div style={{ flex: 1 }}>
                     <div style={{ fontWeight: 700, fontSize: 16, color: '#0f172a' }}>{v.name}</div>
                     {v.description && <div style={{ fontSize: 14, fontWeight: 500, color: '#4b5563', marginTop: 3 }}>{v.description}</div>}
@@ -466,7 +476,12 @@ export default function OrderForm() {
             </div>
           )}
 
-          <button type="submit" disabled={submitting || !selectedVariation || !state} style={{ ...styles.submitBtn, background: formData.form_settings.button_color, opacity: (submitting || !selectedVariation || !state) ? 0.6 : 1 }}>
+          {/* Always drawn at full strength. A faded button reads as "this shop is
+              broken" to a customer who has not scrolled far enough to see what is
+              missing; the required fields report themselves on submit instead.
+              Still held while submitting, so a second tap cannot place a
+              duplicate order. */}
+          <button type="submit" disabled={submitting} style={{ ...styles.submitBtn, background: formData.form_settings.button_color }}>
             {submitting ? 'Placing Order...' : formData.form_settings.button_text}
           </button>
         </form>
