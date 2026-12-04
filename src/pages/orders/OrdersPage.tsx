@@ -26,59 +26,13 @@ import EmptyState from '@/components/EmptyState'
 import { toast } from 'sonner'
 import { Search, ArrowUpDown, ArrowUp, ArrowDown, ShoppingCart, Download, FileText, RotateCcw, Trash2, Undo2, Plus } from 'lucide-react'
 import AddOrderDialog from '@/components/AddOrderDialog'
+import {
+  POSTED, DELETED, STATUS_TABS,
+  STATUS_LABELS, statusColor as statusColors, statusDot as statusTabColors,
+} from '@/lib/orderStatus'
 
-// The tabs. Posted sits among them but is a view over scheduled orders whose
-// date has arrived, not a status anything can be set to, so it is listed here
-// and nowhere that writes a status.
-const POSTED = 'posted'
-const STATUS_TABS = ['pending', 'scheduled', POSTED, 'delivered', 'not_picking',
-  'stalled', 'overdue', 'cancelled', 'duplicate', 'invalid']
-
-// Deleted is a status, not a row that leaves the table. It is kept out of the
-// tab list above so it never shows for people who cannot delete.
-const DELETED = 'deleted'
-
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'Pending',
-  scheduled: 'Scheduled',
-  posted: 'Posted',
-  delivered: 'Delivered',
-  not_picking: 'Not Picking',
-  stalled: 'Stalled',
-  overdue: 'Overdue',
-  cancelled: 'Cancelled',
-  duplicate: 'Duplicate',
-  invalid: 'Invalid',
-  deleted: 'Deleted',
-}
-
-const statusColors: Record<string, string> = {
-  pending: 'border-amber-200 bg-amber-50 text-amber-700',
-  scheduled: 'border-blue-200 bg-blue-50 text-blue-700',
-  posted: 'border-indigo-200 bg-indigo-50 text-indigo-700',
-  delivered: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  not_picking: 'border-orange-200 bg-orange-50 text-orange-700',
-  stalled: 'border-yellow-300 bg-yellow-50 text-yellow-800',
-  overdue: 'border-pink-200 bg-pink-50 text-pink-700',
-  cancelled: 'border-red-200 bg-red-50 text-red-700',
-  duplicate: 'border-purple-200 bg-purple-50 text-purple-700',
-  invalid: 'border-rose-200 bg-rose-50 text-rose-700',
-  deleted: 'border-slate-300 bg-slate-100 text-slate-600',
-}
-
-const statusTabColors: Record<string, string> = {
-  pending: 'bg-amber-500',
-  scheduled: 'bg-blue-500',
-  posted: 'bg-indigo-500',
-  delivered: 'bg-emerald-500',
-  not_picking: 'bg-orange-500',
-  stalled: 'bg-yellow-500',
-  overdue: 'bg-pink-500',
-  deleted: 'bg-slate-400',
-  cancelled: 'bg-red-500',
-  duplicate: 'bg-purple-500',
-  invalid: 'bg-rose-500',
-}
+// Labels, colours and the tab list all come from one module so a new
+// status cannot appear here and nowhere else.
 
 // Only set on orders keyed in by hand; see AddOrderDialog.
 const SOURCE_LABELS: Record<string, string> = {
@@ -392,7 +346,7 @@ export default function OrdersPage() {
             className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1 sm:gap-1.5 ${statusFilter === s ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
             onClick={() => { setStatusFilter(statusFilter === s ? '' : s); setPage(1) }}
           >
-            <span className={`inline-block h-2 w-2 rounded-full ${statusTabColors[s]}`} />
+            <span className={`inline-block h-2 w-2 rounded-full ${statusTabColors(s)}`} />
             {STATUS_LABELS[s]} ({statusCounts[s] ?? 0})
           </button>
         ))}
@@ -577,7 +531,7 @@ export default function OrdersPage() {
           <div key={o.id} className="rounded-md border bg-card p-4 space-y-2 cursor-pointer" onClick={() => setViewOrder(o)}>
             <div className="flex items-center justify-between">
               <span className="font-mono text-sm font-medium">{o.order_number}</span>
-              <Badge variant="outline" className={`font-normal text-xs ${statusColors[o.status] ?? ''}`}>{STATUS_LABELS[o.status] ?? o.status}</Badge>
+              <Badge variant="outline" className={`font-normal text-xs ${statusColors(o.status) ?? ''}`}>{STATUS_LABELS[o.status] ?? o.status}</Badge>
             </div>
             <div>
               <p className="text-sm font-medium">{o.customer_name}</p>
@@ -668,7 +622,7 @@ export default function OrdersPage() {
                 <TableCell className="text-sm text-muted-foreground">{o.customer_state}</TableCell>
                 <TableCell><Badge variant="outline" className="font-normal border-blue-200 bg-blue-50 text-blue-700">{o.items_count}</Badge></TableCell>
                 <TableCell className="font-medium">{formatPrice(o.total)}</TableCell>
-                <TableCell><Badge variant="outline" className={`font-normal ${statusColors[o.status] ?? ''}`}>{STATUS_LABELS[o.status] ?? o.status}</Badge></TableCell>
+                <TableCell><Badge variant="outline" className={`font-normal ${statusColors(o.status) ?? ''}`}>{STATUS_LABELS[o.status] ?? o.status}</Badge></TableCell>
                 <TableCell className="text-sm text-muted-foreground">{o.assigned_agent?.name ?? <span className="text-orange-500 text-xs">Unassigned</span>}</TableCell>
                 <TableCell className="text-muted-foreground text-sm whitespace-nowrap">
                   {new Date(o.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}

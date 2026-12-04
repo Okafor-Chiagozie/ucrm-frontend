@@ -9,6 +9,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import LoadingState from '@/components/LoadingState'
+import { statusColor, statusLabel } from '@/lib/orderStatus'
 import { ShoppingCart, Package, AlertTriangle, PhoneMissed, Store, TrendingUp, Clock, CheckCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts'
@@ -25,19 +26,6 @@ interface DashboardStats {
   recent_orders: { id: string; order_number: string; customer_name: string; business_name: string | null; total: string; status: string; created_at: string }[]
   orders_by_status: Record<string, number>
   chart_data?: { date: string; orders: number; revenue: number }[]
-}
-
-const statusColors: Record<string, string> = {
-  pending: 'border-amber-200 bg-amber-50 text-amber-700',
-  scheduled: 'border-blue-200 bg-blue-50 text-blue-700',
-  delivered: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  not_picking: 'border-orange-200 bg-orange-50 text-orange-700',
-  cancelled: 'border-red-200 bg-red-50 text-red-700',
-}
-
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'Pending', scheduled: 'Scheduled', delivered: 'Delivered',
-  not_picking: 'Not Picking', cancelled: 'Cancelled',
 }
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -228,7 +216,7 @@ export default function DashboardPage() {
                         </div>
                         <div className="text-right">
                           <p className="text-sm font-medium">{formatPrice(o.total)}</p>
-                          <Badge variant="outline" className={`text-xs font-normal ${statusColors[o.status] ?? ''}`}>{STATUS_LABELS[o.status] ?? o.status}</Badge>
+                          <Badge variant="outline" className={`text-xs font-normal ${statusColor(o.status) ?? ''}`}>{statusLabel(o.status)}</Badge>
                         </div>
                       </div>
                     ))}
@@ -246,7 +234,7 @@ export default function DashboardPage() {
                   <div className="space-y-3">
                     {Object.entries(stats.orders_by_status).map(([status, count]) => (
                       <div key={status} className="flex items-center justify-between">
-                        <Badge variant="outline" className={`font-normal ${statusColors[status] ?? ''}`}>{STATUS_LABELS[status] ?? status}</Badge>
+                        <Badge variant="outline" className={`font-normal ${statusColor(status) ?? ''}`}>{statusLabel(status)}</Badge>
                         <span className="text-sm font-semibold">{count}</span>
                       </div>
                     ))}

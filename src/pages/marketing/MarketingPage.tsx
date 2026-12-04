@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { toast } from 'sonner'
+import { MARKETING_STATUSES, statusDot, statusLabel } from '@/lib/orderStatus'
 import Pagination from '@/components/Pagination'
 import LoadingState from '@/components/LoadingState'
 import EmptyState from '@/components/EmptyState'
@@ -54,9 +55,6 @@ interface MarketingTemplate {
   email_subject: string | null
 }
 
-const ORDER_STATUSES = ['pending', 'scheduled', 'delivered', 'not_picking', 'cancelled']
-const STATUS_LABELS: Record<string, string> = { pending: 'Pending', scheduled: 'Scheduled', delivered: 'Delivered', not_picking: 'Not Picking', cancelled: 'Cancelled' }
-const statusTabColors: Record<string, string> = { pending: 'bg-amber-400', scheduled: 'bg-blue-400', delivered: 'bg-emerald-400', not_picking: 'bg-orange-400', cancelled: 'bg-red-400' }
 const NIGERIAN_STATES = ['Lagos', 'Abuja', 'Rivers', 'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara']
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -262,14 +260,14 @@ export default function MarketingPage() {
           className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors ${!statusFilter ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
           onClick={() => { setStatusFilter(''); setPage(1) }}
         >All</button>
-        {ORDER_STATUSES.map(s => (
+        {MARKETING_STATUSES.map(s => (
           <button
             key={s}
             className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors inline-flex items-center gap-1 sm:gap-1.5 ${statusFilter === s ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
             onClick={() => { setStatusFilter(statusFilter === s ? '' : s); setPage(1) }}
           >
-            <span className={`inline-block h-2 w-2 rounded-full ${statusTabColors[s]}`} />
-            {STATUS_LABELS[s]}
+            <span className={`inline-block h-2 w-2 rounded-full ${statusDot(s)}`} />
+            {statusLabel(s)}
           </button>
         ))}
       </div>

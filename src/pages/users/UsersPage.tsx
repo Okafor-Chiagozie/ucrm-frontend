@@ -52,6 +52,9 @@ const SUPER_ADMIN = 'Super Admin'
 const ADMIN = 'Admin'
 const SUPERVISOR = 'Supervisor'
 const SALES_CLOSER = 'Sales Closer'
+const SALES_FOLLOW_UP = 'Sales Follow Up'
+// Both halves of the sales floor, which is what a Supervisor runs.
+const SUPERVISOR_ROLES = [SALES_CLOSER, SALES_FOLLOW_UP]
 const DELIVERY_AGENT = 'Delivery Agent'
 // Accountant and Logistics Manager name a rider when they verify, so they
 // may add one. That is the whole of their reach into Users.
@@ -180,18 +183,19 @@ export default function UsersPage() {
     : currentUser?.role === ADMIN
       ? roles.filter((r) => r.name !== SUPER_ADMIN)
       : currentUser?.role === SUPERVISOR
-        ? roles.filter((r) => r.name === SALES_CLOSER)
+        ? roles.filter((r) => SUPERVISOR_ROLES.includes(r.name))
         : VERIFIER_ROLES.includes(currentUser?.role ?? '')
           ? roles.filter((r) => r.name === DELIVERY_AGENT)
           : []
 
   // What the create and edit forms may hand out. Mirrors
-  // User::assignableRoleNames() — a Supervisor only makes Sales Closers.
+  // User::assignableRoleNames() — a Supervisor makes Sales Closers and the
+  // Sales Follow Up team.
   const assignableRoles = visibleRoles
 
   // With exactly one role to give, the form shows it fixed rather than
-  // offering a dropdown of one. That covers a Supervisor (Sales Closer) and
-  // the two verifiers (Delivery Agent).
+  // offering a dropdown of one. That covers the two verifiers (Delivery
+  // Agent); a Supervisor has two roles, so they get a real choice.
   const lockedRole = !isSuperAdmin && assignableRoles.length === 1 ? assignableRoles[0].name : null
 
   const handleDeactivate = async () => {

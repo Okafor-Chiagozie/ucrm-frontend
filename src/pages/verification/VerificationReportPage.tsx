@@ -15,6 +15,7 @@ import Pagination from '@/components/Pagination'
 import LoadingState from '@/components/LoadingState'
 import EmptyState from '@/components/EmptyState'
 import { toast } from 'sonner'
+import { statusLabel } from '@/lib/orderStatus'
 import { ShieldCheck, AlertTriangle, CheckCircle, Clock, RotateCcw, Package, DollarSign, Truck, Download } from 'lucide-react'
 
 interface ReportOrder {
@@ -31,10 +32,6 @@ interface Summary {
   delivery_verified: number; delivery_pending: number
   awaiting_verification: number
   mismatches: number; all_verified: number
-}
-
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'Pending', scheduled: 'Scheduled', delivered: 'Delivered', not_picking: 'Not Picking', cancelled: 'Cancelled',
 }
 
 const formatPrice = (n: string | number) =>
@@ -280,7 +277,7 @@ export default function VerificationReportPage() {
                 </TableCell>
                 <TableCell className="hidden sm:table-cell font-medium text-sm">{formatPrice(o.total)}</TableCell>
                 <TableCell className="text-center">
-                  <Badge variant="outline" className="font-normal">{STATUS_LABELS[o.cs_status] ?? o.cs_status}</Badge>
+                  <Badge variant="outline" className="font-normal">{statusLabel(o.cs_status)}</Badge>
                   {o.assigned_agent && <p className="text-xs text-muted-foreground mt-0.5">{o.assigned_agent}</p>}
                 </TableCell>
                 <TableCell className="text-center">
@@ -316,7 +313,7 @@ export default function VerificationReportPage() {
               <div className="grid grid-cols-3 gap-2 text-center text-xs">
                 <div className="p-2 rounded border">
                   <p className="text-muted-foreground mb-1">CS</p>
-                  <Badge variant="outline" className="font-normal text-xs">{STATUS_LABELS[o.cs_status] ?? o.cs_status}</Badge>
+                  <Badge variant="outline" className="font-normal text-xs">{statusLabel(o.cs_status)}</Badge>
                 </div>
                 <div className="p-2 rounded border">
                   <p className="text-muted-foreground mb-1">Accountant</p>
