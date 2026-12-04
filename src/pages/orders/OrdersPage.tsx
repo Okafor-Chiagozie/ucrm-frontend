@@ -225,17 +225,17 @@ export default function OrdersPage() {
   useEffect(() => { fetchOrders() }, [fetchOrders])
 
   useEffect(() => {
-    Promise.all([
-      api.get('/businesses?per_page=100'),
-      api.get('/products?per_page=200'),
-      api.get('/users?role=Sales Closer&per_page=100'),
-      api.get('/product-forms'),
-    ]).then(([biz, prod, ag, frm]) => {
-      setBusinesses(biz.data.data.data)
-      setProducts(prod.data.data.data)
-      setAgents(ag.data.data.data)
-      setForms(frm.data.data)
-    }).catch(() => {})
+    // Each lookup stands on its own. Under a single Promise.all, one refusal
+    // rejected the whole batch: a Sales Closer is not allowed to list users,
+    // so that 403 left the page with no products either, and Add Order showed
+    // an empty product list to the very people who take orders by phone.
+    const load = (url: string, apply: (r: { data: any }) => void) =>
+      api.get(url).then(apply).catch(() => {})
+
+    load('/businesses?per_page=100', (r) => setBusinesses(r.data.data.data))
+    load('/products?per_page=200', (r) => setProducts(r.data.data.data))
+    load('/users?role=Sales Closer&per_page=100', (r) => setAgents(r.data.data.data))
+    load('/product-forms', (r) => setForms(r.data.data))
   }, [])
 
   const toggleSort = (field: SortField) => {
