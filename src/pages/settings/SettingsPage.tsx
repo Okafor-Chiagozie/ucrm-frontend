@@ -75,6 +75,12 @@ const settingsMeta: Record<string, { label: string; description: string; type: '
     type: 'toggle',
     group: 'General',
   },
+  auto_assign_start_time: {
+    label: 'Start Auto-Assigning At',
+    description: 'Orders arriving before this time wait rather than landing on someone who has not started their day. They are handed out automatically once the floor opens.',
+    type: 'time',
+    group: 'General',
+  },
   auto_assign_stop_time: {
     label: 'Stop Auto-Assigning At',
     description: 'Orders arriving after this time are left unassigned until the next day, so nothing lands on someone who has gone home. They are picked up automatically the following morning.',
@@ -223,7 +229,11 @@ export default function SettingsPage() {
   const canEdit = hasPermission('settings.edit')
   // A Supervisor holds settings.auto_assign only: the one toggle, not the
   // credentials on the rest of this page. The API enforces the same list.
-  const AUTO_ASSIGN_KEYS = ['auto_assign_orders_enabled', 'auto_assign_stop_time']
+  const AUTO_ASSIGN_KEYS = [
+    'auto_assign_orders_enabled',
+    'auto_assign_start_time',
+    'auto_assign_stop_time',
+  ]
   const canEditKey = (key: string) =>
     canEdit || (AUTO_ASSIGN_KEYS.includes(key) && hasPermission('settings.auto_assign'))
 

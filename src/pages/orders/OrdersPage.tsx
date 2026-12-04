@@ -125,13 +125,28 @@ const toDateInput = (value: string | Date) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
+// Local calendar date, not UTC: toISOString() in Nigeria (UTC+1) rolls over an
+// hour before midnight does, so "Today" could start reading as yesterday.
+const localDate = (d: Date = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+const today = () => localDate()
+
+const daysAgo = (n: number) => {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
+  return localDate(d)
+}
 const DATE_PRESETS = [
   { label: 'Today', from: today, to: today },
-  { label: 'This Week', from: () => { const d = new Date(); const day = d.getDay(); d.setDate(d.getDate() - (day === 0 ? 6 : day - 1)); return d.toISOString().slice(0, 10) }, to: today },
-  { label: 'This Month', from: () => new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10), to: today },
-  { label: 'Last 7 Days', from: () => { const d = new Date(); d.setDate(d.getDate() - 7); return d.toISOString().slice(0, 10) }, to: today },
-  { label: 'Last 30 Days', from: () => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().slice(0, 10) }, to: today },
+  // The sales day as the floor works it, not as the calendar does: from
+  // yesterday's cut-off to today's, so a shift that runs past midnight reads
+  // as one day instead of two.
+  { label: 'Sales Day (4:30pm–4:30pm)', from: () => `${daysAgo(1)} 16:30`, to: () => `${today()} 16:30` },
+  { label: 'This Week', from: () => { const d = new Date(); const day = d.getDay(); d.setDate(d.getDate() - (day === 0 ? 6 : day - 1)); return localDate(d) }, to: today },
+  { label: 'This Month', from: () => localDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), to: today },
+  { label: 'Last 7 Days', from: () => daysAgo(7), to: today },
+  { label: 'Last 30 Days', from: () => daysAgo(30), to: today },
 ]
 
 export default function OrdersPage() {
@@ -156,9 +171,17 @@ export default function OrdersPage() {
   const [forms, setForms] = useState<{ id: string; name: string; product_name?: string }[]>([])
   const [hasCoupon, setHasCoupon] = useState('')
   const [unassigned, setUnassigned] = useState(false)
+  // dateFrom/dateTo are what the API receives, so they carry the time when one
+  // is given ("2026-12-03 16:30"). The separate time state is only what the two
+  // clock inputs show; exports read dateFrom/dateTo and so inherit the time
+  // without needing to know about it.
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
+  const [fromTime, setFromTime] = useState('')
+  const [toTime, setToTime] = useState('')
   const [showDatePicker, setShowDatePicker] = useState(false)
+
+  const joinDateTime = (date: string, time: string) => (date && time ? `${date} ${time}` : date)
 
   const dateLabel = () => {
     if (showDatePicker) return 'Custom Range'
@@ -215,6 +238,7 @@ export default function OrdersPage() {
     setSearch(''); setBusinessFilter(''); setStatusFilter(''); setStateFilter('');
     setAgentFilter(''); setProductFilter(''); selectForm('');
     setHasCoupon(''); setUnassigned(false); setDateFrom(''); setDateTo('');
+    setFromTime(''); setToTime('');
     setShowDatePicker(false); setPage(1)
   }
 
@@ -457,19 +481,49 @@ export default function OrdersPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {DATE_PRESETS.map((preset) => (
-                <DropdownMenuItem key={preset.label} onClick={() => { setDateFrom(preset.from()); setDateTo(preset.to()); setShowDatePicker(false); setPage(1) }}>
+                <DropdownMenuItem key={preset.label} onClick={() => { setDateFrom(preset.from()); setDateTo(preset.to()); setFromTime(''); setToTime(''); setShowDatePicker(false); setPage(1) }}>
                   {preset.label}
                 </DropdownMenuItem>
               ))}
-              <DropdownMenuItem onClick={() => { setShowDatePicker(true); setDateFrom(''); setDateTo(''); setPage(1) }}>Custom Range</DropdownMenuItem>
-              {(dateFrom || dateTo) && <DropdownMenuItem onClick={() => { setDateFrom(''); setDateTo(''); setShowDatePicker(false); setPage(1) }}>All Time</DropdownMenuItem>}
+              <DropdownMenuItem onClick={() => { setShowDatePicker(true); setDateFrom(''); setDateTo(''); setFromTime(''); setToTime(''); setPage(1) }}>Custom Range</DropdownMenuItem>
+              {(dateFrom || dateTo) && <DropdownMenuItem onClick={() => { setDateFrom(''); setDateTo(''); setFromTime(''); setToTime(''); setShowDatePicker(false); setPage(1) }}>All Time</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
         {showDatePicker && (
           <>
-            <Input type="date" placeholder="From" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setPage(1) }} className="h-10" />
-            <Input type="date" placeholder="To" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setPage(1) }} className="h-10" />
+            <div className="flex gap-2">
+              <Input
+                type="date"
+                aria-label="From date"
+                value={dateFrom.slice(0, 10)}
+                onChange={(e) => { setDateFrom(joinDateTime(e.target.value, fromTime)); setPage(1) }}
+                className="h-10 flex-1"
+              />
+              <Input
+                type="time"
+                aria-label="From time"
+                value={fromTime}
+                onChange={(e) => { setFromTime(e.target.value); setDateFrom(joinDateTime(dateFrom.slice(0, 10), e.target.value)); setPage(1) }}
+                className="h-10 w-28"
+              />
+            </div>
+            <div className="flex gap-2">
+              <Input
+                type="date"
+                aria-label="To date"
+                value={dateTo.slice(0, 10)}
+                onChange={(e) => { setDateTo(joinDateTime(e.target.value, toTime)); setPage(1) }}
+                className="h-10 flex-1"
+              />
+              <Input
+                type="time"
+                aria-label="To time"
+                value={toTime}
+                onChange={(e) => { setToTime(e.target.value); setDateTo(joinDateTime(dateTo.slice(0, 10), e.target.value)); setPage(1) }}
+                className="h-10 w-28"
+              />
+            </div>
           </>
         )}
       </div>
