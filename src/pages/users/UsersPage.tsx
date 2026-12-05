@@ -44,6 +44,7 @@ import { toast } from 'sonner'
 import { Plus, Search, ArrowUpDown, ArrowUp, ArrowDown, Pencil, UserX, Eye, EyeOff, Users, X } from 'lucide-react'
 import LoadingState from '@/components/LoadingState'
 import EmptyState from '@/components/EmptyState'
+import { formatDay } from '@/lib/datetime'
 
 type SortField = 'name' | 'username' | 'email' | 'created_at'
 type SortDir = 'asc' | 'desc'
@@ -321,7 +322,7 @@ export default function UsersPage() {
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <Badge variant="outline" className="font-normal border-blue-200 bg-blue-50 text-blue-700">{u.role}</Badge>
                 <Badge variant="outline" className={`font-normal ${u.is_active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}`}>{u.is_active ? 'Active' : 'Inactive'}</Badge>
-                <span className="text-muted-foreground ml-auto">{new Date(u.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                <span className="text-muted-foreground ml-auto">{formatDay(u.created_at)}</span>
               </div>
             </div>
           ))
@@ -378,7 +379,7 @@ export default function UsersPage() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">
-                    {new Date(u.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    {formatDay(u.created_at)}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">

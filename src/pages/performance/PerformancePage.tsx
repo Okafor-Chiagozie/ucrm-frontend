@@ -18,6 +18,7 @@ import LoadingState from '@/components/LoadingState'
 import EmptyState from '@/components/EmptyState'
 import { toast } from 'sonner'
 import { BarChart3, TrendingUp, Users, Package, DollarSign, Clock, RotateCcw } from 'lucide-react'
+import { businessDaysAgo, businessMonthStart, businessToday, businessWeekStart } from '@/lib/datetime'
 
 interface StaffPerformance {
   id: string
@@ -45,12 +46,12 @@ interface Totals {
   delivery_rate: number
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = businessToday
 const DATE_PRESETS = [
   { label: 'Today', from: today, to: today },
-  { label: 'This Week', from: () => { const d = new Date(); const day = d.getDay(); d.setDate(d.getDate() - (day === 0 ? 6 : day - 1)); return d.toISOString().slice(0, 10) }, to: today },
-  { label: 'This Month', from: () => new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10), to: today },
-  { label: 'Last 30 Days', from: () => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().slice(0, 10) }, to: today },
+  { label: 'This Week', from: businessWeekStart, to: today },
+  { label: 'This Month', from: businessMonthStart, to: today },
+  { label: 'Last 30 Days', from: () => businessDaysAgo(30), to: today },
 ]
 
 const formatPrice = (n: number) =>

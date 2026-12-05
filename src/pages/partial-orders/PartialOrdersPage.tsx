@@ -15,6 +15,7 @@ import EmptyState from '@/components/EmptyState'
 import { Card, CardContent } from '@/components/ui/card'
 import { toast } from 'sonner'
 import { Search, PhoneMissed, ArrowUpDown, ArrowUp, ArrowDown, X } from 'lucide-react'
+import { formatDay } from '@/lib/datetime'
 
 export default function PartialOrdersPage() {
   const [partials, setPartials] = useState<PartialOrderData[]>([])
@@ -93,7 +94,7 @@ export default function PartialOrdersPage() {
               <p className="text-sm">{p.name || '—'}</p>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>{p.business_name}</span>
-                <span>{new Date(p.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                <span>{formatDay(p.created_at)}</span>
               </div>
               {p.ip_address && <p className="font-mono text-xs text-muted-foreground">IP: {p.ip_address}</p>}
             </CardContent>
@@ -121,7 +122,7 @@ export default function PartialOrdersPage() {
                 <TableCell className="text-muted-foreground">{p.business_name}</TableCell>
                 <TableCell className="font-mono text-xs text-muted-foreground">{p.ip_address || '—'}</TableCell>
                 
-                <TableCell className="text-muted-foreground text-sm">{new Date(p.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</TableCell>
+                <TableCell className="text-muted-foreground text-sm">{formatDay(p.created_at)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

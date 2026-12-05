@@ -30,6 +30,10 @@ import {
   POSTED, DELETED, STATUS_TABS,
   STATUS_LABELS, statusColor as statusColors, statusDot as statusTabColors,
 } from '@/lib/orderStatus'
+import {
+  businessToday, businessDaysAgo, businessWeekStart, businessMonthStart,
+  formatArrival, formatClock, formatDayShort, formatFull, toDateInput,
+} from '@/lib/datetime'
 
 // Labels, colours and the tab list all come from one module so a new
 // status cannot appear here and nowhere else.
@@ -54,51 +58,21 @@ const NIGERIAN_STATES = [
 type SortField = 'order_number' | 'customer_name' | 'total' | 'created_at'
 type SortDir = 'asc' | 'desc'
 
-// Orders arrive at all hours, and the clock time is what tells you who was on
-// shift and how long one sat before anybody rang it. Everywhere a date was
-// shown now carries the time as well.
-const formatArrival = (iso: string, long = false) =>
-  new Date(iso).toLocaleString('en-NG', {
-    day: 'numeric',
-    month: long ? 'long' : 'short',
-    ...(long ? { year: 'numeric' as const } : {}),
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  })
+// Dates come from one place and are read on the business clock, so a filter
+// means the same day the backend means and an arrival time reads the same
+// wherever the person looking at it happens to be.
+const today = businessToday
+const daysAgo = businessDaysAgo
 
-const formatClock = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit', hour12: true })
-
-// Local calendar parts, not toISOString(): Nigeria runs an hour ahead of UTC,
-// so an order scheduled late in the evening would otherwise show, and save, as
-// the previous day.
-const toDateInput = (value: string | Date) => {
-  const d = value instanceof Date ? value : new Date(value)
-
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-// Local calendar date, not UTC: toISOString() in Nigeria (UTC+1) rolls over an
-// hour before midnight does, so "Today" could start reading as yesterday.
-const localDate = (d: Date = new Date()) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-
-const today = () => localDate()
-
-const daysAgo = (n: number) => {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return localDate(d)
-}
 const DATE_PRESETS = [
   { label: 'Today', from: today, to: today },
   // The sales day as the floor works it, not as the calendar does: from
   // yesterday's cut-off to today's, so a shift that runs past midnight reads
-  // as one day instead of two.
+  // as one day instead of two. The times are business times — the backend
+  // reads them on the same clock.
   { label: 'Sales Day (4:30pm–4:30pm)', from: () => `${daysAgo(1)} 16:30`, to: () => `${today()} 16:30` },
-  { label: 'This Week', from: () => { const d = new Date(); const day = d.getDay(); d.setDate(d.getDate() - (day === 0 ? 6 : day - 1)); return localDate(d) }, to: today },
-  { label: 'This Month', from: () => localDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), to: today },
+  { label: 'This Week', from: businessWeekStart, to: today },
+  { label: 'This Month', from: businessMonthStart, to: today },
   { label: 'Last 7 Days', from: () => daysAgo(7), to: today },
   { label: 'Last 30 Days', from: () => daysAgo(30), to: today },
 ]
@@ -299,7 +273,7 @@ export default function OrdersPage() {
                 const url = URL.createObjectURL(data)
                 const a = document.createElement('a')
                 a.href = url
-                a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`
+                a.download = `orders-${businessToday()}.csv`
                 a.click()
                 URL.revokeObjectURL(url)
                 toast.success('CSV downloaded')
@@ -319,7 +293,7 @@ export default function OrdersPage() {
                 const url = URL.createObjectURL(data)
                 const a = document.createElement('a')
                 a.href = url
-                a.download = `orders-${new Date().toISOString().slice(0, 10)}.pdf`
+                a.download = `orders-${businessToday()}.pdf`
                 a.click()
                 URL.revokeObjectURL(url)
                 toast.success('PDF downloaded')
@@ -625,7 +599,7 @@ export default function OrdersPage() {
                 <TableCell><Badge variant="outline" className={`font-normal ${statusColors(o.status) ?? ''}`}>{STATUS_LABELS[o.status] ?? o.status}</Badge></TableCell>
                 <TableCell className="text-sm text-muted-foreground">{o.assigned_agent?.name ?? <span className="text-orange-500 text-xs">Unassigned</span>}</TableCell>
                 <TableCell className="text-muted-foreground text-sm whitespace-nowrap">
-                  {new Date(o.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
+                  {formatDayShort(o.created_at)}
                   <span className="block text-xs">{formatClock(o.created_at)}</span>
                 </TableCell>
                 <TableCell className="text-right">
@@ -925,7 +899,7 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
               <p className="text-xs text-slate-600">
                 It is hidden from the orders list, the dashboard, reports and exports, but nothing has been
                 removed from the database.
-                {order.status_deleted_at && ` Deleted ${new Date(order.status_deleted_at).toLocaleString('en-NG')}.`}
+                {order.status_deleted_at && ` Deleted ${formatFull(order.status_deleted_at)}.`}
                 {order.status_before_delete && ` Restoring puts it back on ${STATUS_LABELS[order.status_before_delete] ?? order.status_before_delete}.`}
               </p>
               {canDelete && (
@@ -939,8 +913,8 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
           {/* Timestamps */}
           {(order.scheduled_at || order.delivered_at) && (
             <div className="text-xs text-muted-foreground space-y-0.5">
-              {order.scheduled_at && <p>Scheduled: {new Date(order.scheduled_at).toLocaleString('en-NG')}</p>}
-              {order.delivered_at && <p>Delivered: {new Date(order.delivered_at).toLocaleString('en-NG')}</p>}
+              {order.scheduled_at && <p>Scheduled: {formatFull(order.scheduled_at)}</p>}
+              {order.delivered_at && <p>Delivered: {formatFull(order.delivered_at)}</p>}
             </div>
           )}
 

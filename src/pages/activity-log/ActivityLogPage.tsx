@@ -16,6 +16,7 @@ import EmptyState from '@/components/EmptyState'
 import { Card, CardContent } from '@/components/ui/card'
 import { toast } from 'sonner'
 import { Search, ScrollText, RotateCcw } from 'lucide-react'
+import { formatDayTime } from '@/lib/datetime'
 
 interface LogEntry {
   id: string
@@ -130,7 +131,7 @@ export default function ActivityLogPage() {
                   {actionLabels[log.action] ?? log.action.replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
                 </Badge>
                 <span className="text-xs text-muted-foreground">
-                  {new Date(log.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                  {formatDayTime(log.created_at)}
                 </span>
               </div>
               <p className="text-sm text-muted-foreground">{log.description}</p>
@@ -169,7 +170,7 @@ export default function ActivityLogPage() {
                 <TableCell className="text-muted-foreground max-w-xs truncate">{log.description}</TableCell>
                 <TableCell className="font-mono text-xs text-muted-foreground">{log.ip_address ?? '—'}</TableCell>
                 <TableCell className="text-muted-foreground text-sm whitespace-nowrap">
-                  {new Date(log.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                  {formatDayTime(log.created_at)}
                 </TableCell>
               </TableRow>
             ))}

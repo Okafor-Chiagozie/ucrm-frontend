@@ -2,6 +2,7 @@ import { useState, useEffect, Fragment } from 'react'
 import type { FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import axios from 'axios'
+import { businessMonth, businessToday } from '@/lib/datetime'
 
 const API = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8001/api/v1'
 
@@ -370,10 +371,10 @@ export default function OrderForm() {
                   </div>
                 ) : field.type === 'month' ? (
                   // Birthdays only need month and year, and never a future one.
-                  <input style={styles.input} type="month" max={new Date().toISOString().slice(0, 7)} value={(value as string) ?? ''} onChange={(e) => setValue(e.target.value)} required={field.required} />
+                  <input style={styles.input} type="month" max={businessMonth()} value={(value as string) ?? ''} onChange={(e) => setValue(e.target.value)} required={field.required} />
                 ) : field.type === 'date' ? (
                   // max=today so a date of birth cannot be set in the future
-                  <input style={styles.input} type="date" max={new Date().toISOString().slice(0, 10)} value={(value as string) ?? ''} onChange={(e) => setValue(e.target.value)} required={field.required} />
+                  <input style={styles.input} type="date" max={businessToday()} value={(value as string) ?? ''} onChange={(e) => setValue(e.target.value)} required={field.required} />
                 ) : (
                   <input style={styles.input} type={field.type === 'number' ? 'number' : 'text'} value={(value as string) ?? ''} onChange={(e) => setValue(e.target.value)} required={field.required} />
                 )}

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Bell } from 'lucide-react'
+import { formatDayTime } from '@/lib/datetime'
 
 interface Notification {
   id: string
@@ -82,7 +83,7 @@ export default function NotificationBell() {
                   {n.data.title && n.data.message && (
                     <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{n.data.message}</p>
                   )}
-                  <p className="text-xs text-muted-foreground mt-1">{new Date(n.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{formatDayTime(n.created_at)}</p>
                 </div>
               ))}
             </div>

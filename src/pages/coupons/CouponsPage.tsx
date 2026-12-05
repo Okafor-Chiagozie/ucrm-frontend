@@ -26,6 +26,7 @@ import { toast } from 'sonner'
 import { Card, CardContent } from '@/components/ui/card'
 import { Plus, Search, Pencil, Trash2, Ticket, ArrowUpDown, ArrowUp, ArrowDown, X } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
+import { formatDay } from '@/lib/datetime'
 
 export default function CouponsPage() {
   const { hasFeature } = useAuth()
@@ -140,7 +141,7 @@ export default function CouponsPage() {
                 <TableCell className="text-muted-foreground">{c.business_name}</TableCell>
                 <TableCell><Badge variant="outline" className="font-normal border-blue-200 bg-blue-50 text-blue-700">{formatValue(c)}</Badge></TableCell>
                 <TableCell className="text-muted-foreground">{c.times_used}{c.max_uses ? `/${c.max_uses}` : ''}</TableCell>
-                <TableCell className="text-muted-foreground text-sm">{c.expires_at ? new Date(c.expires_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</TableCell>
+                <TableCell className="text-muted-foreground text-sm">{c.expires_at ? formatDay(c.expires_at) : '—'}</TableCell>
                 <TableCell>
                   <Badge variant="outline" className={`font-normal cursor-pointer ${c.is_active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}`}
                     onClick={async () => {
@@ -182,7 +183,7 @@ export default function CouponsPage() {
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{c.business_name}</span>
-                <span className="text-muted-foreground text-xs">{c.expires_at ? new Date(c.expires_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) : 'No expiry'}</span>
+                <span className="text-muted-foreground text-xs">{c.expires_at ? formatDay(c.expires_at) : 'No expiry'}</span>
               </div>
               <div className="flex justify-end gap-1 pt-1 border-t">
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setEditCoupon(c)}><Pencil className="h-3.5 w-3.5" /></Button>

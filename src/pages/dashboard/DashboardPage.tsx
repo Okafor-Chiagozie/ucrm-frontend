@@ -13,6 +13,10 @@ import { statusColor, statusLabel } from '@/lib/orderStatus'
 import { ShoppingCart, Package, AlertTriangle, PhoneMissed, Store, TrendingUp, Clock, CheckCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts'
+import {
+  businessDaysAgo, businessHour, businessMonthStart, businessToday, businessWeekStart,
+  formatDayLong, formatDayShort,
+} from '@/lib/datetime'
 
 interface DashboardStats {
   total_orders: number
@@ -28,13 +32,13 @@ interface DashboardStats {
   chart_data?: { date: string; orders: number; revenue: number }[]
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = businessToday
 const DATE_PRESETS = [
   { label: 'Today', from: today, to: today },
-  { label: 'This Week', from: () => { const d = new Date(); const day = d.getDay(); d.setDate(d.getDate() - (day === 0 ? 6 : day - 1)); return d.toISOString().slice(0, 10) }, to: today },
-  { label: 'This Month', from: () => new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10), to: today },
-  { label: 'Last 7 Days', from: () => { const d = new Date(); d.setDate(d.getDate() - 7); return d.toISOString().slice(0, 10) }, to: today },
-  { label: 'Last 30 Days', from: () => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().slice(0, 10) }, to: today },
+  { label: 'This Week', from: businessWeekStart, to: today },
+  { label: 'This Month', from: businessMonthStart, to: today },
+  { label: 'Last 7 Days', from: () => businessDaysAgo(7), to: today },
+  { label: 'Last 30 Days', from: () => businessDaysAgo(30), to: today },
 ]
 
 export default function DashboardPage() {
@@ -163,7 +167,7 @@ export default function DashboardPage() {
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
                       <XAxis
                         dataKey="date"
-                        tickFormatter={(v: string) => new Date(v).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
+                        tickFormatter={(v: string) => formatDayShort(v)}
                         tick={{ fontSize: 11 }}
                         stroke="hsl(var(--muted-foreground))"
                         tickLine={false}
@@ -188,7 +192,7 @@ export default function DashboardPage() {
                       />
                       <Tooltip
                         contentStyle={{ borderRadius: '6px', border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))', fontSize: '13px' }}
-                        labelFormatter={(v) => new Date(String(v)).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })}
+                        labelFormatter={(v) => formatDayLong(String(v))}
                         formatter={(value, name) => [name === 'revenue' ? formatPrice(Number(value)) : value, name === 'revenue' ? 'Revenue' : 'Orders']}
                       />
                       <Area yAxisId="orders" type="monotone" dataKey="orders" stroke="hsl(217, 91%, 50%)" fill="url(#orderGrad)" strokeWidth={2} dot={false} />
@@ -250,7 +254,7 @@ export default function DashboardPage() {
 }
 
 function getGreeting(): string {
-  const hour = new Date().getHours()
+  const hour = businessHour()
   if (hour < 12) return 'morning'
   if (hour < 17) return 'afternoon'
   return 'evening'

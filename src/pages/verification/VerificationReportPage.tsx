@@ -17,6 +17,9 @@ import EmptyState from '@/components/EmptyState'
 import { toast } from 'sonner'
 import { statusLabel } from '@/lib/orderStatus'
 import { ShieldCheck, AlertTriangle, CheckCircle, Clock, RotateCcw, Package, DollarSign, Truck, Download } from 'lucide-react'
+import {
+  businessToday, businessWeekStart, businessMonthStart, businessDaysAgo, formatDayTime,
+} from '@/lib/datetime'
 
 interface ReportOrder {
   id: string; order_number: string; business_name: string | null; customer_name: string
@@ -62,23 +65,21 @@ export default function VerificationReportPage() {
 
   const applyDatePreset = (preset: string) => {
     setDatePreset(preset)
-    const today = new Date()
-    const fmt = (d: Date) => d.toISOString().split('T')[0]
 
     if (preset === 'custom') return
 
+    // Business calendar, not the viewer's: a report run from anywhere has to
+    // cover the same days, and toISOString() gave the UTC day either way.
+    const today = businessToday()
+
     if (preset === 'today') {
-      setDateFrom(fmt(today)); setDateTo(fmt(today))
+      setDateFrom(today); setDateTo(today)
     } else if (preset === 'week') {
-      const day = today.getDay()
-      const monday = new Date(today)
-      monday.setDate(today.getDate() - (day === 0 ? 6 : day - 1))
-      setDateFrom(fmt(monday)); setDateTo(fmt(today))
+      setDateFrom(businessWeekStart()); setDateTo(today)
     } else if (preset === 'month') {
-      setDateFrom(fmt(new Date(today.getFullYear(), today.getMonth(), 1))); setDateTo(fmt(today))
+      setDateFrom(businessMonthStart()); setDateTo(today)
     } else if (preset === '30d') {
-      const d = new Date(today); d.setDate(today.getDate() - 30)
-      setDateFrom(fmt(d)); setDateTo(fmt(today))
+      setDateFrom(businessDaysAgo(30)); setDateTo(today)
     }
     setPage(1)
   }
@@ -131,7 +132,7 @@ export default function VerificationReportPage() {
       const url = URL.createObjectURL(data)
       const a = document.createElement('a')
       a.href = url
-      a.download = `verification-report-${new Date().toISOString().slice(0, 10)}.csv`
+      a.download = `verification-report-${businessToday()}.csv`
       a.click()
       URL.revokeObjectURL(url)
       toast.success('CSV downloaded')
@@ -268,7 +269,7 @@ export default function VerificationReportPage() {
                   {/* The time matters here too: it says which shift an order
                       landed on, not just which day. */}
                   <p className="text-xs text-muted-foreground">
-                    {new Date(o.created_at).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}
+                    {formatDayTime(o.created_at)}
                   </p>
                 </TableCell>
                 <TableCell>

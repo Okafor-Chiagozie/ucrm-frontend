@@ -17,6 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import VariableTextarea from '@/components/VariableTextarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { Megaphone, Send, Users, Mail, MessageSquare, Phone, Plus, Pencil, Trash2, FileText, Search, RotateCcw } from 'lucide-react'
+import { businessDaysAgo, businessMonthStart, businessToday, businessWeekStart } from '@/lib/datetime'
 
 /** A bare <SelectValue /> shows the raw value, so the trigger needs these. */
 const CHANNEL_LABELS: Record<'email' | 'sms' | 'whatsapp', string> = {
@@ -57,12 +58,12 @@ interface MarketingTemplate {
 
 const NIGERIAN_STATES = ['Lagos', 'Abuja', 'Rivers', 'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara']
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = businessToday
 const DATE_PRESETS = [
   { label: 'Today', from: today, to: today },
-  { label: 'This Week', from: () => { const d = new Date(); const day = d.getDay(); d.setDate(d.getDate() - (day === 0 ? 6 : day - 1)); return d.toISOString().slice(0, 10) }, to: today },
-  { label: 'This Month', from: () => new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10), to: today },
-  { label: 'Last 30 Days', from: () => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().slice(0, 10) }, to: today },
+  { label: 'This Week', from: businessWeekStart, to: today },
+  { label: 'This Month', from: businessMonthStart, to: today },
+  { label: 'Last 30 Days', from: () => businessDaysAgo(30), to: today },
 ]
 
 export default function MarketingPage() {

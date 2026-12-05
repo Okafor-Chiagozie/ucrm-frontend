@@ -20,13 +20,14 @@ import { toast } from 'sonner'
 import { Code, TrendingUp, Package, DollarSign, RotateCcw, UserRound, ShoppingCart } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { Link } from 'react-router-dom'
+import { businessDaysAgo, businessMonthStart, businessToday, businessWeekStart } from '@/lib/datetime'
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = businessToday
 const DATE_PRESETS = [
   { label: 'Today', from: today, to: today },
-  { label: 'This Week', from: () => { const d = new Date(); const day = d.getDay(); d.setDate(d.getDate() - (day === 0 ? 6 : day - 1)); return d.toISOString().slice(0, 10) }, to: today },
-  { label: 'This Month', from: () => new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10), to: today },
-  { label: 'Last 30 Days', from: () => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString().slice(0, 10) }, to: today },
+  { label: 'This Week', from: businessWeekStart, to: today },
+  { label: 'This Month', from: businessMonthStart, to: today },
+  { label: 'Last 30 Days', from: () => businessDaysAgo(30), to: today },
 ]
 
 const formatPrice = (n: number) =>

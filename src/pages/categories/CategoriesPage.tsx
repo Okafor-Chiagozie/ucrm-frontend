@@ -25,6 +25,7 @@ import { toast } from 'sonner'
 import { Plus, Search, Pencil, XCircle, ArrowUpDown, ArrowUp, ArrowDown, Tag, X } from 'lucide-react'
 import LoadingState from '@/components/LoadingState'
 import EmptyState from '@/components/EmptyState'
+import { formatDay } from '@/lib/datetime'
 
 type SortField = 'name' | 'created_at'
 type SortDir = 'asc' | 'desc'
@@ -161,7 +162,7 @@ export default function CategoriesPage() {
                 <Badge variant="outline" className="font-normal border-blue-200 bg-blue-50 text-blue-700">{c.products_count} products</Badge>
                 <Badge variant="outline" className={`font-normal cursor-pointer ${c.is_active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}`} onClick={async (e) => { e.stopPropagation(); try { await api.put(`/categories/${c.id}`, { is_active: !c.is_active }); toast.success(c.is_active ? 'Deactivated' : 'Activated'); fetchCategories() } catch { toast.error('Failed') } }}>{c.is_active ? 'Active' : 'Inactive'}</Badge>
               </div>
-              <span className="text-muted-foreground">{new Date(c.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+              <span className="text-muted-foreground">{formatDay(c.created_at)}</span>
             </div>
           </div>
         ))}
@@ -197,7 +198,7 @@ export default function CategoriesPage() {
                 <TableCell>
                   <Badge variant="outline" className={`font-normal cursor-pointer ${c.is_active ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}`} onClick={async (e) => { e.stopPropagation(); try { await api.put(`/categories/${c.id}`, { is_active: !c.is_active }); toast.success(c.is_active ? 'Deactivated' : 'Activated'); fetchCategories() } catch { toast.error('Failed') } }}>{c.is_active ? 'Active' : 'Inactive'}</Badge>
                 </TableCell>
-                <TableCell className="text-muted-foreground text-sm">{new Date(c.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</TableCell>
+                <TableCell className="text-muted-foreground text-sm">{formatDay(c.created_at)}</TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-1">
                     {hasPermission('categories.edit') && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setEditCat(c)}><Pencil className="h-3.5 w-3.5" /></Button>}

@@ -17,6 +17,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { toast } from 'sonner'
 import VerifyOrderDialog from '@/components/VerifyOrderDialog'
 import { Search, Truck, CheckCircle, Undo2, RotateCcw, Download } from 'lucide-react'
+import { businessToday } from '@/lib/datetime'
 
 interface VerificationOrder {
   id: string; order_number: string; business_name: string | null; customer_name: string
@@ -69,7 +70,7 @@ export default function DeliveryVerificationPage() {
       const url = URL.createObjectURL(data)
       const a = document.createElement('a')
       a.href = url
-      a.download = `deliveries-verified-${new Date().toISOString().slice(0, 10)}.csv`
+      a.download = `deliveries-verified-${businessToday()}.csv`
       a.click()
       URL.revokeObjectURL(url)
       toast.success('CSV downloaded')

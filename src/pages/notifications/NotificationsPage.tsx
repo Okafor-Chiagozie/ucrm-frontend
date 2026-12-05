@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import Pagination from '@/components/Pagination'
 import { Bell, BellOff, CheckCheck, Mail, MailOpen } from 'lucide-react'
+import { formatFull } from '@/lib/datetime'
 
 interface Notification {
   id: string
@@ -68,7 +69,7 @@ export default function NotificationsPage() {
     if (mins < 60) return `${mins}m ago`
     if (hours < 24) return `${hours}h ago`
     if (days < 7) return `${days}d ago`
-    return date.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    return formatFull(date)
   }
 
   const unreadCount = notifications.filter(n => !n.read_at).length

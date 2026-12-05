@@ -22,6 +22,7 @@ import EmptyState from '@/components/EmptyState'
 import { toast } from 'sonner'
 import { Card, CardContent } from '@/components/ui/card'
 import { Plus, Search, Trash2, ShieldBan, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react'
+import { formatDay } from '@/lib/datetime'
 
 export default function FlaggedIpsPage() {
   const [ips, setIps] = useState<FlaggedIp[]>([])
@@ -108,7 +109,7 @@ export default function FlaggedIpsPage() {
                     }}
                   >{ip.is_active ? 'Blocked' : 'Inactive'}</Badge>
                 </TableCell>
-                <TableCell className="text-muted-foreground text-sm">{new Date(ip.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</TableCell>
+                <TableCell className="text-muted-foreground text-sm">{formatDay(ip.created_at)}</TableCell>
                 <TableCell className="text-right"><Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteIp(ip)}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
               </TableRow>
             ))}
@@ -136,7 +137,7 @@ export default function FlaggedIpsPage() {
               <div className="text-sm text-muted-foreground">{ip.reason || 'No reason'}</div>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>By: {ip.flagged_by || '—'}</span>
-                <span>{new Date(ip.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                <span>{formatDay(ip.created_at)}</span>
               </div>
               <div className="flex justify-end pt-1 border-t">
                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteIp(ip)}><Trash2 className="h-3.5 w-3.5" /></Button>
