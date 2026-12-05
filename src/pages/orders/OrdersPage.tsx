@@ -32,7 +32,7 @@ import {
 } from '@/lib/orderStatus'
 import {
   businessToday, businessDaysAgo, businessWeekStart, businessMonthStart,
-  formatArrival, formatClock, formatDayShort, formatFull, toDateInput,
+  formatArrival, formatClock, formatDay, formatDayShort, formatFull, toDateInput,
 } from '@/lib/datetime'
 
 // Labels, colours and the tab list all come from one module so a new
@@ -913,7 +913,9 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
           {/* Timestamps */}
           {(order.scheduled_at || order.delivered_at) && (
             <div className="text-xs text-muted-foreground space-y-0.5">
-              {order.scheduled_at && <p>Scheduled: {formatFull(order.scheduled_at)}</p>}
+              {/* A delivery date, not an instant — showing a clock time on it
+                  only ever produced a meaningless "12:00 am". */}
+              {order.scheduled_at && <p>Scheduled: {formatDay(order.scheduled_at)}</p>}
               {order.delivered_at && <p>Delivered: {formatFull(order.delivered_at)}</p>}
             </div>
           )}
