@@ -12,20 +12,63 @@
  * the browser's — a filter asking for today has to mean the same day the
  * backend means.
  *
- * Change BUSINESS_TZ and the app follows; it is the counterpart of
- * app.business_timezone on the backend, which must name the same zone.
+ * The zone itself is not defined here. The API reports it on sign-in, from
+ * app.business_timezone, and setBusinessTimezone() adopts it — so the backend
+ * is the single definition and the two codebases cannot drift apart. The
+ * constant below is only the fallback used before the API has answered, and
+ * on the public order form where nobody has signed in at all.
  */
-export const BUSINESS_TZ = 'Africa/Lagos'
+export const DEFAULT_BUSINESS_TZ = 'Africa/Lagos'
 
 /** Locale used for every date shown, so wording does not shift per viewer. */
 const LOCALE = 'en-NG'
 
-const DATE_PARTS = new Intl.DateTimeFormat('en-CA', {
-  timeZone: BUSINESS_TZ,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
+let businessTz = DEFAULT_BUSINESS_TZ
+
+const isUsableZone = (zone: string): boolean => {
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: zone })
+
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Adopt the zone the API reports, so the backend stays the single definition
+ * of what clock the business runs on and the two codebases cannot drift.
+ *
+ * Anything unusable is ignored rather than thrown: a bad value in a setting
+ * must not leave every date on the screen blank.
+ */
+export const setBusinessTimezone = (zone: string | null | undefined): void => {
+  if (typeof zone === 'string' && zone !== '' && isUsableZone(zone)) {
+    businessTz = zone
+    formatters.clear()
+  }
+}
+
+/** The zone currently in force. */
+export const businessTimezone = (): string => businessTz
+
+// Built per zone and reused. Constructing an Intl.DateTimeFormat is not free
+// and these run once per row on a 50-row table.
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+const intl = (locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => {
+  const key = locale + '|' + businessTz + '|' + JSON.stringify(options)
+  let found = formatters.get(key)
+
+  if (!found) {
+    found = new Intl.DateTimeFormat(locale, { timeZone: businessTz, ...options })
+    formatters.set(key, found)
+  }
+
+  return found
+}
+
+const dateParts = () => intl('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' })
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -42,7 +85,7 @@ export const businessDate = (value: string | number | Date = new Date()): string
   if (!d) return ''
 
   const parts: Record<string, string> = {}
-  for (const p of DATE_PARTS.formatToParts(d)) {
+  for (const p of dateParts().formatToParts(d)) {
     if (p.type !== 'literal') parts[p.type] = p.value
   }
 
@@ -84,34 +127,36 @@ export const businessMonthStart = (): string => `${businessToday().slice(0, 7)}-
 /** The current business month, as "YYYY-MM". */
 export const businessMonth = (): string => businessToday().slice(0, 7)
 
-const HOUR_PART = new Intl.DateTimeFormat('en-GB', {
-  timeZone: BUSINESS_TZ,
-  hour: '2-digit',
-  hour12: false,
-})
-
 /**
  * The hour of the business day, 0-23. Greetings read the business clock like
  * everything else, so "Good morning" means morning on the sales floor.
  */
 export const businessHour = (): number => {
-  const hour = HOUR_PART.formatToParts(new Date()).find((p) => p.type === 'hour')?.value
+  const hour = intl('en-GB', { hour: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date())
+    .find((p) => p.type === 'hour')?.value
 
-  // Some engines render midnight as "24" under hour12: false.
+  // h24 would render midnight as "24"; the modulo keeps this safe regardless.
   return Number(hour) % 24
 }
 
-const formatter = (options: Intl.DateTimeFormatOptions) => {
-  const fmt = new Intl.DateTimeFormat(LOCALE, { timeZone: BUSINESS_TZ, ...options })
-
-  return (value: string | number | Date | null | undefined): string => {
+const formatter = (options: Intl.DateTimeFormatOptions) =>
+  (value: string | number | Date | null | undefined): string => {
     const d = value === null || value === undefined ? null : asDate(value)
 
-    return d ? fmt.format(d) : ''
+    // Resolved per call, not captured once, so a zone arriving from the API
+    // after the first render still applies.
+    return d ? intl(LOCALE, options).format(d) : ''
   }
-}
 
-const TIME = { hour: 'numeric', minute: '2-digit', hour12: true } as const
+/**
+ * hourCycle rather than hour12. Under `hour12: true` the en-NG locale resolves
+ * to the h11 cycle, which numbers the first hour of each half-day as 0 — so
+ * midnight printed as "0:05 am" and noon as "0:05 pm". Worse, engines disagree:
+ * Node and Chrome gave different answers for the same order. Naming the cycle
+ * pins it to the 12 everyone expects, identically everywhere.
+ */
+const TIME = { hour: 'numeric', minute: '2-digit', hourCycle: 'h12' } as const
 
 /** "5 Dec 2026" — for created/updated columns. */
 export const formatDay = formatter({ day: 'numeric', month: 'short', year: 'numeric' })

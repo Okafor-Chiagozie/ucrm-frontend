@@ -23,6 +23,12 @@ export interface User {
   business_ids?: string[]
   permissions: string[]
   features?: { coupons: boolean; delivery_fees: boolean }
+  /**
+   * The clock the business runs on, e.g. "Africa/Lagos". Reported by the API so
+   * dates read the same wherever the viewer is, and so the zone is defined in
+   * one place rather than copied into this codebase.
+   */
+  business_timezone?: string
   created_by: string | null
   created_at: string
   updated_at?: string

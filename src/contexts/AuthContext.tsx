@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
 import type { ReactNode } from 'react'
 import api from '@/lib/api'
+import { setBusinessTimezone } from '@/lib/datetime'
 import type { User, LoginResponse } from '@/types'
 
 interface AuthContextType {
@@ -19,7 +20,12 @@ const AuthContext = createContext<AuthContextType | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(() => {
     const stored = localStorage.getItem('user')
-    return stored ? JSON.parse(stored) : null
+    const parsed: User | null = stored ? JSON.parse(stored) : null
+    // Applied before the first render, so dates never flash in one zone and
+    // then settle into another once /auth/me answers.
+    setBusinessTimezone(parsed?.business_timezone)
+
+    return parsed
   })
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('token'))
   const [isLoading, setIsLoading] = useState(true)
@@ -44,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const { data } = await api.get('/auth/me')
       hydratedToken.current = token
+      setBusinessTimezone(data.data?.business_timezone)
       setUser(data.data)
       localStorage.setItem('user', JSON.stringify(data.data))
     } catch {
@@ -67,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { user: userData, token: newToken } = data.data
     // Already have this token's user from the login response.
     hydratedToken.current = newToken
+    setBusinessTimezone(userData?.business_timezone)
     setUser(userData)
     setToken(newToken)
     localStorage.setItem('token', newToken)

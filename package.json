@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "npm run check:dates && tsc -b && vite build",
+    "check:dates": "node scripts/check-dates.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },
