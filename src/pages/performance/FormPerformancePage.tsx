@@ -13,7 +13,6 @@ import {
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
 import LoadingState from '@/components/LoadingState'
 import EmptyState from '@/components/EmptyState'
 import { toast } from 'sonner'
@@ -21,6 +20,7 @@ import { Code, TrendingUp, Package, DollarSign, RotateCcw, UserRound, ShoppingCa
 import { useAuth } from '@/contexts/AuthContext'
 import { Link } from 'react-router-dom'
 import { businessDaysAgo, businessMonthStart, businessToday, businessWeekStart } from '@/lib/datetime'
+import DateRangeFields from '@/components/DateRangeFields'
 
 const today = businessToday
 const DATE_PRESETS = [
@@ -152,10 +152,7 @@ export default function FormPerformancePage() {
         </DropdownMenu>
 
         {showDatePicker && (
-          <>
-            <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-10 w-full sm:w-36" />
-            <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-10 w-full sm:w-36" />
-          </>
+          <DateRangeFields from={dateFrom} to={dateTo} onFrom={setDateFrom} onTo={setDateTo} />
         )}
 
         {hasFilters && (

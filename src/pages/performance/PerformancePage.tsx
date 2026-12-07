@@ -13,12 +13,12 @@ import {
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
 import LoadingState from '@/components/LoadingState'
 import EmptyState from '@/components/EmptyState'
 import { toast } from 'sonner'
 import { BarChart3, TrendingUp, Users, Package, DollarSign, Clock, RotateCcw } from 'lucide-react'
 import { businessDaysAgo, businessMonthStart, businessToday, businessWeekStart } from '@/lib/datetime'
+import DateRangeFields from '@/components/DateRangeFields'
 
 interface StaffPerformance {
   id: string
@@ -144,10 +144,7 @@ export default function PerformancePage() {
           </DropdownMenuContent>
         </DropdownMenu>
         {showDatePicker && (
-          <>
-            <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-10 w-full sm:w-36" />
-            <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-10 w-full sm:w-36" />
-          </>
+          <DateRangeFields from={dateFrom} to={dateTo} onFrom={setDateFrom} onTo={setDateTo} />
         )}
         {hasFilters && (
           <Button variant="ghost" size="sm" className="text-muted-foreground h-10" onClick={() => { setBusinessFilter(''); setDateFrom(''); setDateTo(''); setShowDatePicker(false) }}>

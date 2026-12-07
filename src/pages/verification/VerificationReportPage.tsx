@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react'
 import api from '@/lib/api'
 import type { Business, PaginationMeta } from '@/types'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -17,6 +16,7 @@ import EmptyState from '@/components/EmptyState'
 import { toast } from 'sonner'
 import { statusLabel } from '@/lib/orderStatus'
 import { ShieldCheck, AlertTriangle, CheckCircle, Clock, RotateCcw, Package, DollarSign, Truck, Download } from 'lucide-react'
+import DateRangeFields from '@/components/DateRangeFields'
 import {
   businessToday, businessWeekStart, businessMonthStart, businessDaysAgo, formatDayTime,
 } from '@/lib/datetime'
@@ -233,10 +233,12 @@ export default function VerificationReportPage() {
           </SelectContent>
         </Select>
         {datePreset === 'custom' && (
-          <>
-            <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="h-10 w-full sm:w-[140px]" />
-            <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="h-10 w-full sm:w-[140px]" />
-          </>
+          <DateRangeFields
+            from={dateFrom}
+            to={dateTo}
+            onFrom={(v) => { setDateFrom(v); setPage(1) }}
+            onTo={(v) => { setDateTo(v); setPage(1) }}
+          />
         )}
         {hasFilters && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="text-muted-foreground">

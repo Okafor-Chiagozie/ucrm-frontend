@@ -18,6 +18,7 @@ import VariableTextarea from '@/components/VariableTextarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { Megaphone, Send, Users, Mail, MessageSquare, Phone, Plus, Pencil, Trash2, FileText, Search, RotateCcw } from 'lucide-react'
 import { businessDaysAgo, businessMonthStart, businessToday, businessWeekStart } from '@/lib/datetime'
+import DateRangeFields from '@/components/DateRangeFields'
 
 /** A bare <SelectValue /> shows the raw value, so the trigger needs these. */
 const CHANNEL_LABELS: Record<'email' | 'sms' | 'whatsapp', string> = {
@@ -332,10 +333,12 @@ export default function MarketingPage() {
           </DropdownMenu>
         </div>
         {showDatePicker && (
-          <>
-            <Input type="date" value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1) }} className="h-10" />
-            <Input type="date" value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1) }} className="h-10" />
-          </>
+          <DateRangeFields
+            from={dateFrom}
+            to={dateTo}
+            onFrom={(v) => { setDateFrom(v); setPage(1) }}
+            onTo={(v) => { setDateTo(v); setPage(1) }}
+          />
         )}
       </div>
 

@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import api from '@/lib/api'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -13,6 +12,7 @@ import { statusColor, statusLabel } from '@/lib/orderStatus'
 import { ShoppingCart, Package, AlertTriangle, PhoneMissed, Store, TrendingUp, Clock, CheckCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts'
+import DateRangeFields from '@/components/DateRangeFields'
 import {
   businessDaysAgo, businessHour, businessMonthStart, businessToday, businessWeekStart,
   formatDayLong, formatDayShort,
@@ -47,9 +47,6 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
-  // Held apart from the date so clearing the time leaves the day in place.
-  const [fromTime, setFromTime] = useState('')
-  const [toTime, setToTime] = useState('')
   const [showDatePicker, setShowDatePicker] = useState(false)
 
   const fetchStats = useCallback(async () => {
@@ -66,11 +63,7 @@ export default function DashboardPage() {
 
   useEffect(() => { fetchStats() }, [fetchStats])
 
-  // A bare date means the whole business day; a date with a time is taken at
-  // its word. The backend reads both on the business clock.
-  const joinDateTime = (date: string, time: string) => (date && time ? `${date} ${time}` : date)
-
-  const clearRange = () => { setDateFrom(''); setDateTo(''); setFromTime(''); setToTime('') }
+  const clearRange = () => { setDateFrom(''); setDateTo('') }
 
   const dateLabel = () => {
     if (showDatePicker) return 'Custom Range'
@@ -113,7 +106,7 @@ export default function DashboardPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {DATE_PRESETS.map((preset) => (
-                <DropdownMenuItem key={preset.label} onClick={() => { setFromTime(''); setToTime(''); setDateFrom(preset.from()); setDateTo(preset.to()); setShowDatePicker(false) }}>
+                <DropdownMenuItem key={preset.label} onClick={() => { setDateFrom(preset.from()); setDateTo(preset.to()); setShowDatePicker(false) }}>
                   {preset.label}
                 </DropdownMenuItem>
               ))}
@@ -125,46 +118,7 @@ export default function DashboardPage() {
       </div>
 
       {showDatePicker && (
-        <div className="flex flex-wrap gap-2 items-end">
-          <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">From</label>
-            <div className="flex gap-2">
-              <Input
-                type="date"
-                aria-label="From date"
-                value={dateFrom.slice(0, 10)}
-                onChange={(e) => setDateFrom(joinDateTime(e.target.value, fromTime))}
-                className="h-10 w-40"
-              />
-              <Input
-                type="time"
-                aria-label="From time"
-                value={fromTime}
-                onChange={(e) => { setFromTime(e.target.value); setDateFrom(joinDateTime(dateFrom.slice(0, 10), e.target.value)) }}
-                className="h-10 w-28"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">To</label>
-            <div className="flex gap-2">
-              <Input
-                type="date"
-                aria-label="To date"
-                value={dateTo.slice(0, 10)}
-                onChange={(e) => setDateTo(joinDateTime(e.target.value, toTime))}
-                className="h-10 w-40"
-              />
-              <Input
-                type="time"
-                aria-label="To time"
-                value={toTime}
-                onChange={(e) => { setToTime(e.target.value); setDateTo(joinDateTime(dateTo.slice(0, 10), e.target.value)) }}
-                className="h-10 w-28"
-              />
-            </div>
-          </div>
-        </div>
+        <DateRangeFields labels from={dateFrom} to={dateTo} onFrom={setDateFrom} onTo={setDateTo} />
       )}
 
       {loading ? <LoadingState text="Loading dashboard..." /> : stats && (

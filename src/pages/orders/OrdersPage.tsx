@@ -30,6 +30,7 @@ import {
   POSTED, DELETED, STATUS_TABS,
   STATUS_LABELS, statusColor as statusColors, statusDot as statusTabColors,
 } from '@/lib/orderStatus'
+import DateRangeFields from '@/components/DateRangeFields'
 import {
   businessToday, businessDaysAgo, businessWeekStart, businessMonthStart,
   formatArrival, formatClock, formatDay, formatDayShort, formatFull, toDateInput,
@@ -105,11 +106,8 @@ export default function OrdersPage() {
   // without needing to know about it.
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
-  const [fromTime, setFromTime] = useState('')
-  const [toTime, setToTime] = useState('')
   const [showDatePicker, setShowDatePicker] = useState(false)
 
-  const joinDateTime = (date: string, time: string) => (date && time ? `${date} ${time}` : date)
 
   const dateLabel = () => {
     if (showDatePicker) return 'Custom Range'
@@ -166,7 +164,7 @@ export default function OrdersPage() {
     setSearch(''); setBusinessFilter(''); setStatusFilter(''); setStateFilter('');
     setAgentFilter(''); setProductFilter(''); selectForm('');
     setHasCoupon(''); setUnassigned(false); setDateFrom(''); setDateTo('');
-    setFromTime(''); setToTime('');
+    
     setShowDatePicker(false); setPage(1)
   }
 
@@ -409,50 +407,22 @@ export default function OrdersPage() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               {DATE_PRESETS.map((preset) => (
-                <DropdownMenuItem key={preset.label} onClick={() => { setDateFrom(preset.from()); setDateTo(preset.to()); setFromTime(''); setToTime(''); setShowDatePicker(false); setPage(1) }}>
+                <DropdownMenuItem key={preset.label} onClick={() => { setDateFrom(preset.from()); setDateTo(preset.to()); setShowDatePicker(false); setPage(1) }}>
                   {preset.label}
                 </DropdownMenuItem>
               ))}
-              <DropdownMenuItem onClick={() => { setShowDatePicker(true); setDateFrom(''); setDateTo(''); setFromTime(''); setToTime(''); setPage(1) }}>Custom Range</DropdownMenuItem>
-              {(dateFrom || dateTo) && <DropdownMenuItem onClick={() => { setDateFrom(''); setDateTo(''); setFromTime(''); setToTime(''); setShowDatePicker(false); setPage(1) }}>All Time</DropdownMenuItem>}
+              <DropdownMenuItem onClick={() => { setShowDatePicker(true); setDateFrom(''); setDateTo(''); setPage(1) }}>Custom Range</DropdownMenuItem>
+              {(dateFrom || dateTo) && <DropdownMenuItem onClick={() => { setDateFrom(''); setDateTo(''); setShowDatePicker(false); setPage(1) }}>All Time</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
         {showDatePicker && (
-          <>
-            <div className="flex gap-2">
-              <Input
-                type="date"
-                aria-label="From date"
-                value={dateFrom.slice(0, 10)}
-                onChange={(e) => { setDateFrom(joinDateTime(e.target.value, fromTime)); setPage(1) }}
-                className="h-10 flex-1"
-              />
-              <Input
-                type="time"
-                aria-label="From time"
-                value={fromTime}
-                onChange={(e) => { setFromTime(e.target.value); setDateFrom(joinDateTime(dateFrom.slice(0, 10), e.target.value)); setPage(1) }}
-                className="h-10 w-28"
-              />
-            </div>
-            <div className="flex gap-2">
-              <Input
-                type="date"
-                aria-label="To date"
-                value={dateTo.slice(0, 10)}
-                onChange={(e) => { setDateTo(joinDateTime(e.target.value, toTime)); setPage(1) }}
-                className="h-10 flex-1"
-              />
-              <Input
-                type="time"
-                aria-label="To time"
-                value={toTime}
-                onChange={(e) => { setToTime(e.target.value); setDateTo(joinDateTime(dateTo.slice(0, 10), e.target.value)); setPage(1) }}
-                className="h-10 w-28"
-              />
-            </div>
-          </>
+          <DateRangeFields
+            from={dateFrom}
+            to={dateTo}
+            onFrom={(v) => { setDateFrom(v); setPage(1) }}
+            onTo={(v) => { setDateTo(v); setPage(1) }}
+          />
         )}
       </div>
 
