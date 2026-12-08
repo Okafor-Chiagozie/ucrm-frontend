@@ -146,7 +146,12 @@ export default function OrdersPage() {
         [...(picked[0].allowed_statuses ?? [])],
       )
 
-    return canDelete ? common : common.filter((s) => s !== DELETED)
+    // Posted is left out on purpose: it records which rider took the goods,
+    // and that is a different answer for every order. The API refuses it in
+    // bulk for the same reason.
+    const offered = common.filter((s) => s !== POSTED)
+
+    return canDelete ? offered : offered.filter((s) => s !== DELETED)
   })()
 
   const selectForm = (id: string) => {
@@ -223,11 +228,10 @@ export default function OrdersPage() {
   const formatPrice = (price: string | number) =>
     new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0 }).format(Number(price))
 
-  // Posted is a view over scheduled orders rather than a status of its own, so
-  // adding it here would count those orders twice in the All tab.
-  const totalAll = Object.entries(statusCounts)
-    .filter(([status]) => status !== POSTED)
-    .reduce((sum, [, count]) => sum + count, 0)
+  // Every status counts once here. Posted used to be a view over scheduled
+  // orders and had to be left out or those orders were counted twice; it is a
+  // status of its own now, so an order is in exactly one of these.
+  const totalAll = Object.values(statusCounts).reduce((sum, count) => sum + count, 0)
 
   return (
     <div className="space-y-5">
@@ -626,6 +630,11 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
     order.scheduled_at ? toDateInput(order.scheduled_at) : '',
   )
 
+  // Posting an order records which rider took it. Loaded from its own endpoint
+  // rather than /users, which a closer cannot read.
+  const [riders, setRiders] = useState<{ id: string; name: string }[]>([])
+  const [riderId, setRiderId] = useState(order.delivery_agent?.id ?? '')
+
   // What the closer learned on the call. Sits above the status so it is
   // written while it is fresh, rather than after the decision is made.
   const [notes, setNotes] = useState(order.notes ?? '')
@@ -637,6 +646,16 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
       }).catch(() => {})
     }
   }, [order.business_id])
+
+  // Fetched once the dialog opens rather than when Posted is chosen, so the
+  // dropdown is populated the moment it appears.
+  useEffect(() => {
+    if (!canUpdateStatus) return
+
+    api.get('/delivery-agents')
+      .then(({ data }) => setRiders(data.data ?? []))
+      .catch(() => setRiders([]))
+  }, [canUpdateStatus])
 
   const formatPrice = (price: string | number) =>
     new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0 }).format(Number(price))
@@ -652,7 +671,13 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
   const needsDate = scheduling && !scheduledAt
   const notesChanged = notes !== (order.notes ?? '')
 
-  const hasChanges = statusChanged || agentChanged || dateChanged || notesChanged
+  // Posting asks who took it, on the same terms: swapping the rider on an
+  // order already out is a change even though the status has not moved.
+  const posting = status === POSTED
+  const riderChanged = posting && riderId !== (order.delivery_agent?.id ?? '')
+  const needsRider = posting && !riderId
+
+  const hasChanges = statusChanged || agentChanged || dateChanged || riderChanged || notesChanged
 
   const handleRestore = async () => {
     setSaving(true)
@@ -680,11 +705,12 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
       // Changing only the date or only the comment still goes through here:
       // the status is re-sent unchanged, which the API treats as an edit
       // rather than a transition.
-      if (statusChanged || dateChanged || notesChanged) {
+      if (statusChanged || dateChanged || riderChanged || notesChanged) {
         await api.put(`/orders/${order.id}/status`, {
           status,
           notes,
           ...(scheduling && scheduledAt ? { scheduled_at: scheduledAt } : {}),
+          ...(posting && riderId ? { delivery_agent_id: riderId } : {}),
         })
       }
       toast.success('Order updated')
@@ -834,13 +860,38 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
                 onChange={(e) => setScheduledAt(e.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                The day this order is due out. Reminders and follow-ups work from it.
+                The day this order is due out. Everyone working it is reminded that morning.
+              </p>
+            </div>
+          )}
+
+          {/* Posting means the goods have left, so it asks who took them.
+              Required: an order out for delivery with nobody's name on it
+              cannot be chased. */}
+          {posting && canUpdateStatus && (
+            <div className="space-y-1.5">
+              <Label>Delivery Agent</Label>
+              <Select value={riderId || 'none'} onValueChange={(v) => setRiderId(v === 'none' ? '' : v ?? '')}>
+                <SelectTrigger className="h-10 w-full sm:w-72">
+                  <SelectValue>
+                    {riders.find((r) => r.id === riderId)?.name ?? 'Choose a delivery agent'}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Choose a delivery agent</SelectItem>
+                  {riders.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {riders.length === 0
+                  ? 'No delivery agents have been added yet. An admin can add them under Users.'
+                  : 'Who this order went out with. Reversing it later clears this.'}
               </p>
             </div>
           )}
 
           {order.requires_agent && order.allowed_statuses.length > 0 && (
-            <p className="text-xs text-amber-600">Assign a staff member before moving to scheduled, delivered, or not picking.</p>
+            <p className="text-xs text-amber-600">Assign a staff member before moving to scheduled, posted, delivered, or not picking.</p>
           )}
 
           {/* A forwarded order is locked for a different reason than a finished
@@ -881,11 +932,17 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
           )}
 
           {/* Timestamps */}
-          {(order.scheduled_at || order.delivered_at) && (
+          {(order.scheduled_at || order.posted_at || order.delivered_at) && (
             <div className="text-xs text-muted-foreground space-y-0.5">
               {/* A delivery date, not an instant — showing a clock time on it
                   only ever produced a meaningless "12:00 am". */}
               {order.scheduled_at && <p>Scheduled: {formatDay(order.scheduled_at)}</p>}
+              {order.posted_at && (
+                <p>
+                  Posted: {formatFull(order.posted_at)}
+                  {order.delivery_agent ? ` with ${order.delivery_agent.name}` : ''}
+                </p>
+              )}
               {order.delivered_at && <p>Delivered: {formatFull(order.delivered_at)}</p>}
             </div>
           )}
@@ -896,8 +953,14 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
             <Separator />
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={onClose}>Close</Button>
-              <Button onClick={handleSave} disabled={saving || !hasChanges || needsDate}>
-                {saving ? 'Saving...' : needsDate ? 'Pick a delivery date' : 'Save Changes'}
+              <Button onClick={handleSave} disabled={saving || !hasChanges || needsDate || needsRider}>
+                {saving
+                  ? 'Saving...'
+                  : needsDate
+                    ? 'Pick a delivery date'
+                    : needsRider
+                      ? 'Choose a delivery agent'
+                      : 'Save Changes'}
               </Button>
             </div>
           </>

@@ -107,6 +107,11 @@ try {
     // and Node and Chrome disagreed with each other.
     'formatClock(midnight)': '12:00 am',
     'formatClock(noon)': '12:00 pm',
+    // The datetime-local pair, which must be 24-hour and zero-padded or the
+    // input silently refuses the value.
+    'businessClockInput(order)': '09:14',
+    'businessClockInput(midnight)': '00:00',
+    'businessDateTimeInput(after midnight)': '2026-12-05T00:05',
   }
 
   const actual = () => ({
@@ -117,6 +122,9 @@ try {
     'businessDate(late evening)': mod.businessDate(LATE_EVENING),
     'formatClock(midnight)': mod.formatClock(MIDNIGHT),
     'formatClock(noon)': mod.formatClock(NOON),
+    'businessClockInput(order)': mod.businessClockInput(ORDER),
+    'businessClockInput(midnight)': mod.businessClockInput(MIDNIGHT),
+    'businessDateTimeInput(after midnight)': mod.businessDateTimeInput(AFTER_MIDNIGHT),
   })
 
   let failures = 0

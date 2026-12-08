@@ -585,8 +585,10 @@ function CreateUserDialog({ open, onClose, roles, businesses, lockedRole, onSucc
 
 function EditUserDialog({ open, onClose, user, roles, businesses, lockedRole, onSuccess }: { open: boolean; onClose: () => void; user: User; roles: Role[]; businesses: BusinessOption[]; lockedRole: string | null; onSuccess: () => void }) {
   const { user: currentUser } = useAuth()
-  // Resetting someone else's password is a Super Admin action.
-  const canResetPassword = currentUser?.role === 'Super Admin'
+  // Resetting someone else's password follows who may manage the account: a
+  // supervisor can reset a closer's, and only another Super Admin can touch a
+  // Super Admin's. The API enforces the same rule.
+  const canResetPassword = currentUser?.role === SUPER_ADMIN || user.role !== SUPER_ADMIN
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [form, setForm] = useState({ name: user.name, username: user.username, email: user.email || '', whatsapp_code: user.whatsapp_code || '+234', whatsapp: user.whatsapp || '', role: user.role || '', is_active: user.is_active, daily_order_limit: user.daily_order_limit?.toString() ?? '', auto_assign_enabled: user.auto_assign_enabled ?? true })

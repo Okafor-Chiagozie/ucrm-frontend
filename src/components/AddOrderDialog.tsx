@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import api from '@/lib/api'
+import { businessDateTimeInput } from '@/lib/datetime'
 import { NIGERIAN_STATES } from '@/lib/nigeria'
 import type { Product, DeliveryFee } from '@/types'
 import { Button } from '@/components/ui/button'
@@ -79,6 +80,15 @@ export default function AddOrderDialog({ products, onClose, onCreated }: {
   const [productId, setProductId] = useState('')
   const [variationId, setVariationId] = useState('')
 
+  // Left empty the API stamps the order now, which is right for an order being
+  // keyed in as the chat happens. Filled in, it backdates — the case this
+  // exists for is a WhatsApp order from last night typed up this morning.
+  const [placedAt, setPlacedAt] = useState('')
+
+  // Computed once per open, on the business clock rather than the viewer's, so
+  // the limit is the same hour the API will measure against.
+  const latestPlacedAt = useMemo(() => businessDateTimeInput(), [])
+
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [phoneCode, setPhoneCode] = useState('+234')
@@ -130,6 +140,15 @@ export default function AddOrderDialog({ products, onClose, onCreated }: {
   const ready = productId && variationId && name.trim() && phone.trim() && address.trim() && state
 
   const submit = async () => {
+    // Checked again here rather than trusting the input's max: the dialog may
+    // have been open a while, and the comparison is against the business clock
+    // now, which is the clock the API uses.
+    if (placedAt && placedAt > businessDateTimeInput()) {
+      setError('The order cannot have come in later than right now.')
+
+      return
+    }
+
     setSaving(true)
     setError('')
     try {
@@ -137,6 +156,8 @@ export default function AddOrderDialog({ products, onClose, onCreated }: {
         product_id: productId,
         variation_id: variationId,
         source,
+        // Omitted when blank, which is how the API knows to stamp it now.
+        placed_at: placedAt || null,
         name: name.trim(),
         phone: phone.trim(),
         phone_code: phoneCode,
@@ -201,6 +222,22 @@ export default function AddOrderDialog({ products, onClose, onCreated }: {
                 <option value="">Choose a product</option>
                 {sellable.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
+            </div>
+            {/* For an order that arrived before it could be keyed in. Every
+                report dates an order by this, so a chat from last night counts
+                under last night rather than landing in today's figures. */}
+            <div>
+              <label className={labelClass}>When it came in</label>
+              <input
+                className={inputClass}
+                type="datetime-local"
+                value={placedAt}
+                max={latestPlacedAt}
+                onChange={(e) => setPlacedAt(e.target.value)}
+              />
+              <p className="text-xs text-slate-500 mt-1.5">
+                The order will be dated to this (leave empty to use current date and time)
+              </p>
             </div>
           </div>
 

@@ -265,10 +265,14 @@ export interface Order {
   coupon_code: string | null
   status: string
   scheduled_at: string | null
+  /** When the goods went out with a rider. Cleared if the trip is reversed. */
+  posted_at?: string | null
   delivered_at: string | null
   notes: string | null
   custom_fields: { label: string; value: string }[]
   assigned_agent: { id: string; name: string } | null
+  /** The rider a posted order went out with. */
+  delivery_agent?: { id: string; name: string } | null
   items: OrderItem[]
   items_count: number
   allowed_statuses: string[]

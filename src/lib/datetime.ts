@@ -188,3 +188,33 @@ export const formatArrival = (value: string | number | Date, long = false): stri
 
 /** The business calendar date of an instant, for a <input type="date">. */
 export const toDateInput = (value: string | Date): string => businessDate(value)
+
+const clockParts = () => intl('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+/**
+ * The business clock time of an instant as "HH:mm", for a time input — 24-hour
+ * and zero-padded, which is the only form those inputs accept.
+ */
+export const businessClockInput = (value: string | number | Date = new Date()): string => {
+  const d = asDate(value)
+  if (!d) return ''
+
+  const parts: Record<string, string> = {}
+  for (const p of clockParts().formatToParts(d)) {
+    if (p.type !== 'literal') parts[p.type] = p.value
+  }
+
+  return `${parts.hour}:${parts.minute}`
+}
+
+/**
+ * An instant as an <input type="datetime-local"> value, on the business clock.
+ * Defaults to now, which is what a "no later than" limit needs: the browser's
+ * own now is the viewer's clock, an hour out for anyone outside Lagos, so it
+ * would either block a legitimate time or offer one the API then rejects.
+ */
+export const businessDateTimeInput = (value: string | number | Date = new Date()): string => {
+  const day = businessDate(value)
+
+  return day === '' ? '' : `${day}T${businessClockInput(value)}`
+}

@@ -7,7 +7,7 @@
  * Anything that renders a status reads it from here.
  */
 
-/** Not a stored status: Scheduled orders whose date has arrived. */
+/** Out with a rider: sent, not yet delivered, and reversible. */
 export const POSTED = 'posted'
 
 /** Kept out of tab lists so it never shows to people who cannot delete. */
@@ -69,7 +69,7 @@ export const STATUS_TABS = [
  * send marketing to numbers a supervisor has already rejected.
  */
 export const MARKETING_STATUSES = [
-  'pending', 'scheduled', 'delivered', 'not_picking', 'stalled', 'overdue', 'cancelled',
+  'pending', 'scheduled', POSTED, 'delivered', 'not_picking', 'stalled', 'overdue', 'cancelled',
 ]
 
 /** A status label that never falls through to a raw key. */
