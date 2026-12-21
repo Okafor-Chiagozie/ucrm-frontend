@@ -22,14 +22,15 @@ interface DashboardStats {
   total_orders: number
   pending_orders: number
   delivered_orders: number
-  total_revenue: string
+  /** Sent to a Super Admin only. Absent for everybody else — see below. */
+  total_revenue?: string
   total_businesses?: number
   total_products?: number
   low_stock_count?: number
   abandoned_forms?: number
   recent_orders: { id: string; order_number: string; customer_name: string; business_name: string | null; total: string; status: string; created_at: string }[]
   orders_by_status: Record<string, number>
-  chart_data?: { date: string; orders: number; revenue: number }[]
+  chart_data?: { date: string; orders: number; revenue?: number }[]
 }
 
 const today = businessToday
@@ -77,11 +78,19 @@ export default function DashboardPage() {
 
   const isAgent = user?.role === 'Agent'
 
+  // Whether this person is shown money at all. Read from what the API sent
+  // rather than from the role: the rule is the API's, and asking the answer
+  // keeps the two from drifting apart — the same way the figures below are
+  // already handled.
+  const showsRevenue = stats?.total_revenue !== undefined
+
   const cards: { label: string; value: string; icon: LucideIcon; iconColor: string }[] = stats ? [
     { label: isAgent ? 'My Orders' : 'Total Orders', value: String(stats.total_orders), icon: ShoppingCart, iconColor: 'text-blue-600' },
     { label: 'Pending', value: String(stats.pending_orders), icon: Clock, iconColor: 'text-amber-600' },
     { label: 'Delivered', value: String(stats.delivered_orders), icon: CheckCircle, iconColor: 'text-emerald-600' },
-    { label: isAgent ? 'My Revenue' : 'Revenue (Delivered)', value: formatPrice(stats.total_revenue), icon: TrendingUp, iconColor: 'text-emerald-600' },
+    ...(showsRevenue ? [
+      { label: isAgent ? 'My Revenue' : 'Revenue (Delivered)', value: formatPrice(stats.total_revenue ?? 0), icon: TrendingUp, iconColor: 'text-emerald-600' },
+    ] : []),
     ...(stats.total_businesses !== undefined ? [
       { label: 'Businesses', value: String(stats.total_businesses), icon: Store, iconColor: 'text-violet-600' },
       { label: 'Products', value: String(stats.total_products ?? 0), icon: Package, iconColor: 'text-blue-600' },
@@ -174,22 +183,29 @@ export default function DashboardPage() {
                         axisLine={false}
                         allowDecimals={false}
                       />
-                      <YAxis
-                        yAxisId="revenue"
-                        orientation="right"
-                        tick={{ fontSize: 11 }}
-                        stroke="hsl(var(--muted-foreground))"
-                        tickLine={false}
-                        axisLine={false}
-                        tickFormatter={(v: number) => v >= 1000 ? `₦${(v / 1000).toFixed(0)}k` : `₦${v}`}
-                      />
+                      {/* The money side of the chart goes with the card. A
+                          hidden card and a labelled revenue curve on the same
+                          screen would be no restriction at all. */}
+                      {showsRevenue && (
+                        <YAxis
+                          yAxisId="revenue"
+                          orientation="right"
+                          tick={{ fontSize: 11 }}
+                          stroke="hsl(var(--muted-foreground))"
+                          tickLine={false}
+                          axisLine={false}
+                          tickFormatter={(v: number) => v >= 1000 ? `₦${(v / 1000).toFixed(0)}k` : `₦${v}`}
+                        />
+                      )}
                       <Tooltip
                         contentStyle={{ borderRadius: '6px', border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))', fontSize: '13px' }}
                         labelFormatter={(v) => formatDayLong(String(v))}
                         formatter={(value, name) => [name === 'revenue' ? formatPrice(Number(value)) : value, name === 'revenue' ? 'Revenue' : 'Orders']}
                       />
                       <Area yAxisId="orders" type="monotone" dataKey="orders" stroke="hsl(217, 91%, 50%)" fill="url(#orderGrad)" strokeWidth={2} dot={false} />
-                      <Area yAxisId="revenue" type="monotone" dataKey="revenue" stroke="hsl(152, 69%, 40%)" fill="url(#revenueGrad)" strokeWidth={2} dot={false} />
+                      {showsRevenue && (
+                        <Area yAxisId="revenue" type="monotone" dataKey="revenue" stroke="hsl(152, 69%, 40%)" fill="url(#revenueGrad)" strokeWidth={2} dot={false} />
+                      )}
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
