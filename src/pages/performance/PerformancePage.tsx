@@ -33,7 +33,8 @@ interface StaffPerformance {
   scheduled: number
   pending: number
   delivery_rate: number
-  revenue: number
+  /** Sent to a Super Admin only; absent for everybody else. */
+  revenue?: number
   avg_delivery_hours: number | null
 }
 
@@ -42,7 +43,8 @@ interface Totals {
   delivered: number
   cancelled: number
   not_picking: number
-  revenue: number
+  /** Sent to a Super Admin only; absent for everybody else. */
+  revenue?: number
   delivery_rate: number
 }
 
@@ -77,6 +79,8 @@ const formatPrice = (n: number) =>
 
 export default function PerformancePage() {
   const [teams, setTeams] = useState<TeamSection[]>([])
+  // Which tab is open. Empty until the teams arrive, then the first one.
+  const [tab, setTab] = useState('')
   const [businesses, setBusinesses] = useState<Business[]>([])
   const [businessFilter, setBusinessFilter] = useState('')
   const [dateFrom, setDateFrom] = useState('')
@@ -105,6 +109,7 @@ export default function PerformancePage() {
       const { data } = await api.get(`/performance?${params}`)
       setTeams(data.teams ?? [])
       setIsPersonal(data.is_personal ?? false)
+      setTab((current) => current || (data.teams?.[0]?.team ?? ''))
     } catch {
       toast.error('Failed to load performance data')
     } finally {
@@ -127,12 +132,39 @@ export default function PerformancePage() {
     return 'border-red-200 bg-red-50 text-red-700'
   }
 
+  // One tab per team. Order forms are a different question and keep their
+  // own page.
+  const tabs = teams.map((t) => ({ key: t.team, label: t.label }))
+
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold tracking-tight">{isPersonal ? 'My Performance' : 'Staff Performance'}</h2>
         <p className="text-sm text-muted-foreground mt-0.5">{isPersonal ? 'Your delivery performance and metrics' : 'Each team on its own work, counted separately'}</p>
       </div>
+
+      {/* One tab per thing being measured. The two sales teams are never one
+          table — an order forwarded and then delivered belongs to the closer
+          who took it and to the follow-up person who finished it — and the
+          forms are a different question again. */}
+      {tabs.length > 1 && (
+        <div className="flex gap-1 border-b overflow-x-auto">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+                tab === t.key
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end gap-3">
@@ -169,11 +201,14 @@ export default function PerformancePage() {
         )}
       </div>
 
-      {loading ? <LoadingState text="Loading performance data..." /> : teams.map((section) => {
+      {loading ? <LoadingState text="Loading performance data..." /> : teams.filter((t) => t.team === tab).map((section) => {
         // Inside here, these two mean this team's figures. Everything below
         // was written against them and reads unchanged.
         const staff = section.data
         const totals = section.totals
+        // Read from what the API sent rather than from the role, so the rule
+        // lives in one place.
+        const showsRevenue = totals.revenue !== undefined
 
         return (
         <section key={section.team} className="space-y-6">
@@ -244,17 +279,21 @@ export default function PerformancePage() {
                   </div>
                 </CardContent>
               </Card>
-              <Card className="border">
-                <CardContent className="p-4 flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-md bg-green-100 flex items-center justify-center shrink-0">
-                    <DollarSign className="h-4.5 w-4.5 text-green-600" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Revenue</p>
-                    <p className="text-lg font-bold">{formatPrice(totals.revenue)}</p>
-                  </div>
-                </CardContent>
-              </Card>
+              {/* Money earned is the owner's figure. The API leaves it out
+                  for everybody else, so there is nothing here to show. */}
+              {totals.revenue !== undefined && (
+                <Card className="border">
+                  <CardContent className="p-4 flex items-center gap-3">
+                    <div className="h-9 w-9 rounded-md bg-green-100 flex items-center justify-center shrink-0">
+                      <DollarSign className="h-4.5 w-4.5 text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Revenue</p>
+                      <p className="text-lg font-bold">{formatPrice(totals.revenue)}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
             </div>
           )}
 
@@ -309,13 +348,15 @@ export default function PerformancePage() {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="rounded-md border p-4">
-                      <div className="flex items-center gap-2 mb-1">
-                        <DollarSign className="h-4 w-4 text-green-600" />
-                        <p className="text-sm text-muted-foreground">Total Revenue Generated</p>
+                    {s.revenue !== undefined && (
+                      <div className="rounded-md border p-4">
+                        <div className="flex items-center gap-2 mb-1">
+                          <DollarSign className="h-4 w-4 text-green-600" />
+                          <p className="text-sm text-muted-foreground">Total Revenue Generated</p>
+                        </div>
+                        <p className="text-2xl font-bold">{formatPrice(s.revenue)}</p>
                       </div>
-                      <p className="text-2xl font-bold">{formatPrice(s.revenue)}</p>
-                    </div>
+                    )}
                     <div className="rounded-md border p-4">
                       <div className="flex items-center gap-2 mb-1">
                         <Clock className="h-4 w-4 text-blue-600" />
@@ -342,14 +383,14 @@ export default function PerformancePage() {
                     <TableHead className="text-center">Not Picking</TableHead>
                     <TableHead className="text-center">Pending</TableHead>
                     <TableHead className="text-center">Rate</TableHead>
-                    <TableHead className="text-right">Revenue</TableHead>
+                    {showsRevenue && <TableHead className="text-right">Revenue</TableHead>}
                     <TableHead className="text-center">Avg Hours</TableHead>
                     <TableHead>Availability</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {staff.length === 0 ? (
-                    <TableRow><TableCell colSpan={10}><EmptyState icon={Users} title="No staff data" description="No Sales Closers found" /></TableCell></TableRow>
+                    <TableRow><TableCell colSpan={showsRevenue ? 10 : 9}><EmptyState icon={Users} title="No staff data" description="No Sales Closers found" /></TableCell></TableRow>
                   ) : staff.map((s) => (
                     <TableRow key={s.id}>
                       <TableCell>
@@ -376,7 +417,7 @@ export default function PerformancePage() {
                           {s.delivery_rate}%
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right font-medium">{formatPrice(s.revenue)}</TableCell>
+                      {showsRevenue && <TableCell className="text-right font-medium">{formatPrice(s.revenue ?? 0)}</TableCell>}
                       <TableCell className="text-center">
                         {s.avg_delivery_hours !== null ? (
                           <span className="inline-flex items-center gap-1 text-sm">
@@ -436,10 +477,12 @@ export default function PerformancePage() {
                       <p className="text-muted-foreground text-xs">Cancelled</p>
                       <p className="font-medium text-red-600">{s.cancelled}</p>
                     </div>
-                    <div>
-                      <p className="text-muted-foreground text-xs">Revenue</p>
-                      <p className="font-medium">{formatPrice(s.revenue)}</p>
-                    </div>
+                    {s.revenue !== undefined && (
+                      <div>
+                        <p className="text-muted-foreground text-xs">Revenue</p>
+                        <p className="font-medium">{formatPrice(s.revenue)}</p>
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t">
                     <span>

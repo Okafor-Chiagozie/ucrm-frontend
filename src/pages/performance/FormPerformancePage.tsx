@@ -98,13 +98,18 @@ export default function FormPerformancePage() {
     setBusinessFilter(''); setCreatorFilter(''); setDateFrom(''); setDateTo(''); setShowDatePicker(false)
   }
 
+  // Money earned is the owner's figure, here as on every other page. Read
+  // from what the API sent rather than from the role, so the rule lives in
+  // one place. See User::seesRevenue().
+  const showsRevenue = totals?.revenue !== undefined
+
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold tracking-tight">{isPersonal ? 'My Form Performance' : 'Form Performance'}</h2>
         <p className="text-sm text-muted-foreground mt-0.5">
           {isPersonal
-            ? 'Orders and revenue from the order forms assigned to you'
+            ? 'How the order forms assigned to you are doing'
             : 'Track which order form brought in each order, and who it is assigned to'}
         </p>
         <p className="text-xs text-muted-foreground mt-1.5">
@@ -178,17 +183,19 @@ export default function FormPerformancePage() {
                   </div>
                 </CardContent>
               </Card>
-              <Card className="border">
-                <CardContent className="p-4 flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-md bg-green-100 flex items-center justify-center shrink-0">
-                    <DollarSign className="h-4.5 w-4.5 text-green-600" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Revenue</p>
-                    <p className="text-lg font-bold">{formatPrice(totals.revenue)}</p>
-                  </div>
-                </CardContent>
-              </Card>
+              {showsRevenue && (
+                <Card className="border">
+                  <CardContent className="p-4 flex items-center gap-3">
+                    <div className="h-9 w-9 rounded-md bg-green-100 flex items-center justify-center shrink-0">
+                      <DollarSign className="h-4.5 w-4.5 text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Revenue</p>
+                      <p className="text-lg font-bold">{formatPrice(totals.revenue)}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
               <Card className="border">
                 <CardContent className="p-4 flex items-center gap-3">
                   <div className="h-9 w-9 rounded-md bg-orange-100 flex items-center justify-center shrink-0">
@@ -230,7 +237,7 @@ export default function FormPerformancePage() {
                       <TableHead className="text-center">Delivered</TableHead>
                       <TableHead className="text-center">Abandoned</TableHead>
                       <TableHead className="text-center">Conversion</TableHead>
-                      <TableHead className="text-right">Revenue</TableHead>
+                      {showsRevenue && <TableHead className="text-right">Revenue</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -244,7 +251,7 @@ export default function FormPerformancePage() {
                         <TableCell className="text-center">
                           <Badge variant="outline" className={`font-normal ${rateBadge(c.conversion_rate)}`}>{c.conversion_rate}%</Badge>
                         </TableCell>
-                        <TableCell className="text-right font-medium">{formatPrice(c.revenue)}</TableCell>
+                        {showsRevenue && <TableCell className="text-right font-medium">{formatPrice(c.revenue ?? 0)}</TableCell>}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -278,7 +285,7 @@ export default function FormPerformancePage() {
                         <TableHead className="text-center">Pending</TableHead>
                         <TableHead className="text-center">Abandoned</TableHead>
                           <TableHead className="text-center">Conversion</TableHead>
-                        <TableHead className="text-right">Revenue</TableHead>
+                        {showsRevenue && <TableHead className="text-right">Revenue</TableHead>}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -308,7 +315,7 @@ export default function FormPerformancePage() {
                           <TableCell className="text-center">
                             <Badge variant="outline" className={`font-normal ${rateBadge(f.conversion_rate)}`}>{f.conversion_rate}%</Badge>
                           </TableCell>
-                          <TableCell className="text-right font-medium">{formatPrice(f.revenue)}</TableCell>
+                          {showsRevenue && <TableCell className="text-right font-medium">{formatPrice(f.revenue ?? 0)}</TableCell>}
                         </TableRow>
                       ))}
                     </TableBody>
@@ -349,7 +356,7 @@ export default function FormPerformancePage() {
                           </div>
                         </div>
                         <div className="text-xs text-muted-foreground pt-1 border-t">
-                          Revenue: <span className="font-medium text-foreground">{formatPrice(f.revenue)}</span>
+                          Revenue: <span className="font-medium text-foreground">{formatPrice(f.revenue ?? 0)}</span>
                         </div>
                       </CardContent>
                     </Card>

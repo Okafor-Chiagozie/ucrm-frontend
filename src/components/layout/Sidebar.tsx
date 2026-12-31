@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import {
   LayoutDashboard,
+  TrendingUp,
   Users,
   Shield,
   Settings,
@@ -23,7 +24,7 @@ import {
   Bell,
   ScrollText,
   BarChart3,
-  TrendingUp,
+ 
   ClipboardCheck,
   ShieldCheck,
   Megaphone,
@@ -83,12 +84,12 @@ const navGroups: NavGroup[] = [
     items: [
       { to: '/marketing', label: 'Marketing', icon: Megaphone, permission: 'notifications.send' },
       { to: '/coupons', label: 'Coupons', icon: Ticket, permission: 'coupons.view' },
-      { to: '/form-performance', label: 'Form Performance', icon: TrendingUp, permission: 'form_performance.view' },
     ],
   },
   {
     label: 'Reports',
     items: [
+      { to: '/form-performance', label: 'Form Performance', icon: TrendingUp, permission: 'form_performance.view' },
       { to: '/performance', label: 'Performance', icon: BarChart3, permission: 'reports.view' },
       { to: '/activity-log', label: 'Activity Log', icon: ScrollText, permission: 'settings.view' },
     ],
