@@ -46,6 +46,24 @@ interface Totals {
   delivery_rate: number
 }
 
+/**
+ * One team's figures. The two are reported one under the other and never
+ * added together: an order that was forwarded and then delivered belongs to
+ * the closer who took it and to the follow-up person who finished it, so a
+ * single combined table would count it twice.
+ */
+interface TeamSection {
+  team: 'closers' | 'follow_up'
+  label: string
+  data: StaffPerformance[]
+  totals: Totals
+}
+
+const TEAM_NOTE: Record<string, string> = {
+  closers: 'on the orders assigned to them',
+  follow_up: 'on the orders forwarded to them',
+}
+
 const today = businessToday
 const DATE_PRESETS = [
   { label: 'Today', from: today, to: today },
@@ -58,8 +76,7 @@ const formatPrice = (n: number) =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0 }).format(n)
 
 export default function PerformancePage() {
-  const [staff, setStaff] = useState<StaffPerformance[]>([])
-  const [totals, setTotals] = useState<Totals | null>(null)
+  const [teams, setTeams] = useState<TeamSection[]>([])
   const [businesses, setBusinesses] = useState<Business[]>([])
   const [businessFilter, setBusinessFilter] = useState('')
   const [dateFrom, setDateFrom] = useState('')
@@ -86,8 +103,7 @@ export default function PerformancePage() {
       if (dateFrom) params.set('date_from', dateFrom)
       if (dateTo) params.set('date_to', dateTo)
       const { data } = await api.get(`/performance?${params}`)
-      setStaff(data.data)
-      setTotals(data.totals)
+      setTeams(data.teams ?? [])
       setIsPersonal(data.is_personal ?? false)
     } catch {
       toast.error('Failed to load performance data')
@@ -115,7 +131,7 @@ export default function PerformancePage() {
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold tracking-tight">{isPersonal ? 'My Performance' : 'Staff Performance'}</h2>
-        <p className="text-sm text-muted-foreground mt-0.5">{isPersonal ? 'Your delivery performance and metrics' : 'Track Sales Closer delivery performance and metrics'}</p>
+        <p className="text-sm text-muted-foreground mt-0.5">{isPersonal ? 'Your delivery performance and metrics' : 'Each team on its own work, counted separately'}</p>
       </div>
 
       {/* Filters */}
@@ -153,8 +169,23 @@ export default function PerformancePage() {
         )}
       </div>
 
-      {loading ? <LoadingState text="Loading performance data..." /> : (
-        <>
+      {loading ? <LoadingState text="Loading performance data..." /> : teams.map((section) => {
+        // Inside here, these two mean this team's figures. Everything below
+        // was written against them and reads unchanged.
+        const staff = section.data
+        const totals = section.totals
+
+        return (
+        <section key={section.team} className="space-y-6">
+          {/* A heading each, so a supervisor sees both floors in one go and
+              neither team's numbers are folded into the other's. */}
+          {!isPersonal && (
+            <div className="flex items-baseline gap-2 flex-wrap pt-2">
+              <h3 className="text-lg font-semibold">{section.label}</h3>
+              <span className="text-sm text-muted-foreground">{TEAM_NOTE[section.team]}</span>
+            </div>
+          )}
+
           {/* Summary Cards */}
           {totals && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -426,8 +457,9 @@ export default function PerformancePage() {
               </Card>
             ))}
           </div>}
-        </>
-      )}
+        </section>
+        )
+      })}
     </div>
   )
 }
