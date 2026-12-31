@@ -147,8 +147,11 @@ export default function PerformancePage() {
           table — an order forwarded and then delivered belongs to the closer
           who took it and to the follow-up person who finished it — and the
           forms are a different question again. */}
+      {/* The strip wraps rather than scrolls. overflow-x-auto made it a scroll
+          container, and a container that may scroll one way gets scrollbars
+          both ways — the grey sliver that showed at the right-hand end. */}
       {tabs.length > 1 && (
-        <div className="flex gap-1 border-b overflow-x-auto">
+        <div className="flex flex-wrap gap-1 border-b">
           {tabs.map((t) => (
             <button
               key={t.key}
