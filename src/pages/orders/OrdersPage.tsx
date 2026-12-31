@@ -574,27 +574,26 @@ export default function OrdersPage() {
                   </TableCell>
                 )}
                 <TableCell className="font-mono text-sm">
+                  {/* Above the number rather than beside it: stacked, the
+                      label costs the column height instead of width, so the
+                      table does not grow sideways. Hovering names the order it
+                      looks like; opening it explains and leaves the decision
+                      to the supervisor. */}
+                  {(o.possible_duplicates ?? []).length > 0 && (
+                    <span
+                      className="mb-0.5 flex items-center gap-1 font-sans text-[10px] leading-tight font-semibold tracking-wide text-purple-700 uppercase"
+                      title={`Looks like ${(o.possible_duplicates ?? []).join(', ')} — same customer, same business, within a day`}
+                    >
+                      <Copy className="h-3 w-3 shrink-0" />
+                      Possible duplicate
+                    </span>
+                  )}
                   {o.order_number}
                 </TableCell>
                 <TableCell>
                   <div>
                     <p className="font-medium">{o.customer_name}</p>
-                    {/* On the phone line, where the reason is: this number
-                        ordered again within the day. It costs the table no
-                        width here — the line is short and already there — and
-                        it sits beside the thing being matched on. Hovering
-                        names the other order; opening it explains. */}
-                    <p className="text-xs text-muted-foreground flex items-center gap-1">
-                      {o.customer_phone}
-                      {(o.possible_duplicates ?? []).length > 0 && (
-                        <span
-                          className="inline-flex shrink-0 text-purple-600"
-                          title={`Possible duplicate of ${(o.possible_duplicates ?? []).join(', ')} — same customer, same business, within a day`}
-                        >
-                          <Copy className="h-3 w-3" />
-                        </span>
-                      )}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{o.customer_phone}</p>
                   </div>
                 </TableCell>
                 <TableCell className="text-muted-foreground">{o.business_name}</TableCell>
