@@ -100,6 +100,7 @@ export default function OrdersPage() {
   const [forms, setForms] = useState<{ id: string; name: string; product_name?: string }[]>([])
   const [hasCoupon, setHasCoupon] = useState('')
   const [unassigned, setUnassigned] = useState(false)
+  const [possibleDuplicates, setPossibleDuplicates] = useState(false)
   // dateFrom/dateTo are what the API receives, so they carry the time when one
   // is given ("2026-12-03 16:30"). The separate time state is only what the two
   // clock inputs show; exports read dateFrom/dateTo and so inherit the time
@@ -163,12 +164,13 @@ export default function OrdersPage() {
     setSearchParams(next, { replace: true })
   }
 
-  const hasActiveFilters = search || businessFilter || statusFilter || stateFilter || agentFilter || productFilter || formFilter || hasCoupon || unassigned || dateFrom || dateTo
+  const hasActiveFilters = search || businessFilter || statusFilter || stateFilter || agentFilter || productFilter || formFilter || hasCoupon || unassigned || possibleDuplicates || dateFrom || dateTo
 
   const clearFilters = () => {
     setSearch(''); setBusinessFilter(''); setStatusFilter(''); setStateFilter('');
     setAgentFilter(''); setProductFilter(''); selectForm('');
-    setHasCoupon(''); setUnassigned(false); setDateFrom(''); setDateTo('');
+    setHasCoupon(''); setUnassigned(false); setPossibleDuplicates(false);
+    setDateFrom(''); setDateTo('');
     
     setShowDatePicker(false); setPage(1)
   }
@@ -186,6 +188,7 @@ export default function OrdersPage() {
       if (formFilter) params.set('product_form_id', formFilter)
       if (hasCoupon) params.set('has_coupon', hasCoupon)
       if (unassigned) params.set('unassigned', '1')
+      if (possibleDuplicates) params.set('possible_duplicates', '1')
       if (dateFrom) params.set('date_from', dateFrom)
       if (dateTo) params.set('date_to', dateTo)
       const { data } = await api.get(`/orders?${params}`)
@@ -197,7 +200,7 @@ export default function OrdersPage() {
     } finally {
       setLoading(false)
     }
-  }, [page, search, businessFilter, statusFilter, stateFilter, agentFilter, productFilter, formFilter, hasCoupon, unassigned, dateFrom, dateTo, sortField, sortDir])
+  }, [page, search, businessFilter, statusFilter, stateFilter, agentFilter, productFilter, formFilter, hasCoupon, unassigned, possibleDuplicates, dateFrom, dateTo, sortField, sortDir])
 
   useEffect(() => { fetchOrders() }, [fetchOrders])
 
@@ -436,6 +439,12 @@ export default function OrdersPage() {
           <input type="checkbox" checked={unassigned} onChange={(e) => { setUnassigned(e.target.checked); setPage(1) }} className="rounded" />
           Unassigned only
         </label>
+        {/* The same customer, the same business, twice inside a day. Nothing
+            is marked — this is the shortlist to ring and check. */}
+        <label className="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" checked={possibleDuplicates} onChange={(e) => { setPossibleDuplicates(e.target.checked); setPage(1) }} className="rounded" />
+          Possible duplicates only
+        </label>
         {hasActiveFilters && (
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={clearFilters}>
             <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset Filters
@@ -481,6 +490,11 @@ export default function OrdersPage() {
               <span className="font-mono text-sm font-medium">{o.order_number}</span>
               <Badge variant="outline" className={`font-normal text-xs ${statusColors(o.status) ?? ''}`}>{STATUS_LABELS[o.status] ?? o.status}</Badge>
             </div>
+            {(o.possible_duplicates ?? []).length > 0 && (
+              <p className="text-xs font-medium text-purple-700">
+                Possible duplicate of {(o.possible_duplicates ?? []).join(', ')}
+              </p>
+            )}
             <div>
               <p className="text-sm font-medium">{o.customer_name}</p>
               <p className="text-xs text-muted-foreground">{o.customer_phone}</p>
@@ -559,7 +573,19 @@ export default function OrdersPage() {
                     }} />
                   </TableCell>
                 )}
-                <TableCell className="font-mono text-sm">{o.order_number}</TableCell>
+                <TableCell className="font-mono text-sm">
+                  {o.order_number}
+                  {/* Raised, not acted on: the same customer and business
+                      twice inside a day. A supervisor decides. */}
+                  {(o.possible_duplicates ?? []).length > 0 && (
+                    <span
+                      className="ml-1.5 inline-flex items-center rounded border border-purple-200 bg-purple-50 px-1.5 py-0.5 font-sans text-[11px] font-medium text-purple-700"
+                      title={`Looks like ${(o.possible_duplicates ?? []).join(', ')}`}
+                    >
+                      Possible duplicate
+                    </span>
+                  )}
+                </TableCell>
                 <TableCell>
                   <div>
                     <p className="font-medium">{o.customer_name}</p>
@@ -886,6 +912,19 @@ function OrderDetailDialog({ order, canUpdateStatus, canAssignAgent, canDelete, 
                 {riders.length === 0
                   ? 'No delivery agents have been added yet. An admin can add them under Users.'
                   : 'Who this order went out with. Reversing it later clears this.'}
+              </p>
+            </div>
+          )}
+
+          {(order.possible_duplicates ?? []).length > 0 && (
+            <div className="rounded-md border border-purple-200 bg-purple-50 p-3">
+              <p className="text-sm font-medium text-purple-800">
+                This may be the same order twice
+              </p>
+              <p className="text-xs text-purple-700 mt-0.5">
+                {(order.possible_duplicates ?? []).join(', ')} came from the same customer and
+                business within a day. Nothing has been changed — ring the customer, and mark one
+                of them Duplicate if it is.
               </p>
             </div>
           )}

@@ -273,6 +273,12 @@ export interface Order {
   assigned_agent: { id: string; name: string } | null
   /** The rider a posted order went out with. */
   delivery_agent?: { id: string; name: string } | null
+  /**
+   * Order numbers that look like this same order placed again: same customer,
+   * same business, inside a day. Raised only — nothing is marked Duplicate
+   * without a supervisor saying so.
+   */
+  possible_duplicates?: string[]
   items: OrderItem[]
   items_count: number
   allowed_statuses: string[]
