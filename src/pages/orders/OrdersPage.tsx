@@ -231,10 +231,13 @@ export default function OrdersPage() {
   const formatPrice = (price: string | number) =>
     new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0 }).format(Number(price))
 
-  // Every status counts once here. Posted used to be a view over scheduled
-  // orders and had to be left out or those orders were counted twice; it is a
-  // status of its own now, so an order is in exactly one of these.
-  const totalAll = Object.values(statusCounts).reduce((sum, count) => sum + count, 0)
+  // All means all the live ones, which is what the All tab now lists: an
+  // order written off as Duplicate or Invalid is not business, and a deleted
+  // one is already out. Each still has a tab of its own carrying its count.
+  const NOT_BUSINESS = ['duplicate', 'invalid', DELETED]
+  const totalAll = Object.entries(statusCounts)
+    .filter(([status]) => !NOT_BUSINESS.includes(status))
+    .reduce((sum, [, count]) => sum + count, 0)
 
   return (
     <div className="space-y-5">
