@@ -24,7 +24,7 @@ import Pagination from '@/components/Pagination'
 import LoadingState from '@/components/LoadingState'
 import EmptyState from '@/components/EmptyState'
 import { toast } from 'sonner'
-import { Search, ArrowUpDown, ArrowUp, ArrowDown, ShoppingCart, Download, FileText, RotateCcw, Trash2, Undo2, Plus } from 'lucide-react'
+import { Search, ArrowUpDown, ArrowUp, ArrowDown, ShoppingCart, Download, FileText, RotateCcw, Trash2, Undo2, Plus, Copy } from 'lucide-react'
 import AddOrderDialog from '@/components/AddOrderDialog'
 import {
   POSTED, DELETED, STATUS_TABS,
@@ -575,21 +575,26 @@ export default function OrdersPage() {
                 )}
                 <TableCell className="font-mono text-sm">
                   {o.order_number}
-                  {/* Raised, not acted on: the same customer and business
-                      twice inside a day. A supervisor decides. */}
-                  {(o.possible_duplicates ?? []).length > 0 && (
-                    <span
-                      className="ml-1.5 inline-flex items-center rounded border border-purple-200 bg-purple-50 px-1.5 py-0.5 font-sans text-[11px] font-medium text-purple-700"
-                      title={`Looks like ${(o.possible_duplicates ?? []).join(', ')}`}
-                    >
-                      Possible duplicate
-                    </span>
-                  )}
                 </TableCell>
                 <TableCell>
                   <div>
                     <p className="font-medium">{o.customer_name}</p>
-                    <p className="text-xs text-muted-foreground">{o.customer_phone}</p>
+                    {/* On the phone line, where the reason is: this number
+                        ordered again within the day. It costs the table no
+                        width here — the line is short and already there — and
+                        it sits beside the thing being matched on. Hovering
+                        names the other order; opening it explains. */}
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
+                      {o.customer_phone}
+                      {(o.possible_duplicates ?? []).length > 0 && (
+                        <span
+                          className="inline-flex shrink-0 text-purple-600"
+                          title={`Possible duplicate of ${(o.possible_duplicates ?? []).join(', ')} — same customer, same business, within a day`}
+                        >
+                          <Copy className="h-3 w-3" />
+                        </span>
+                      )}
+                    </p>
                   </div>
                 </TableCell>
                 <TableCell className="text-muted-foreground">{o.business_name}</TableCell>
